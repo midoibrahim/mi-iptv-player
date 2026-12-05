@@ -237,6 +237,7 @@ window.IPTV.PlaybackEngine = {
 
     clearWatchdog(player) {
         if (!player) return;
+        this.clearZeroByteCheck(player);
         const wd = (player._session && player._session.timers && player._session.timers.watchdog) || player._candidateWatchdog;
         if (wd) clearTimeout(wd);
         if (player._session && player._session.timers) {
@@ -375,6 +376,53 @@ window.IPTV.PlaybackEngine = {
         } catch (e) {
             return false;
         }
+    },
+
+    /**
+     * True once a candidate has delivered anything at all: metadata, a buffered range, or a
+     * moved AVPlay clock. A source that has delivered nothing is dead, not slow.
+     */
+    _candidateHasAnyData(player) {
+        if (!player) return false;
+        if (player._avplayActive) return (player._avplayCurrentTime || 0) > 0;
+        const v = player.video;
+        if (!v) return false;
+        if (v.readyState >= 1) return true;
+        try {
+            if (v.buffered && v.buffered.length > 0) return true;
+        } catch (e) {}
+        return false;
+    },
+
+    clearZeroByteCheck(player) {
+        if (!player) return;
+        if (player._zeroByteTimer) {
+            clearTimeout(player._zeroByteTimer);
+            player._zeroByteTimer = null;
+        }
+    },
+
+    /**
+     * The start deadline is deliberately long (45s for VOD) because a slow panel can take a
+     * while. But a host that accepts the connection and then sends nothing used to hold the
+     * player for that whole deadline, plus two extensions, before the next source was tried:
+     * a minute and a quarter of a black screen for a source that was never going to work.
+     * This check only fires when not one byte has arrived, so a genuinely slow start is still
+     * allowed to finish.
+     */
+    startZeroByteCheck(player, item, sessionId, ms) {
+        this.clearZeroByteCheck(player);
+        const id = setTimeout(() => {
+            player._zeroByteTimer = null;
+            if (player._loadSessionId !== sessionId) return;
+            if (!player.visible || player.currentItem !== item) return;
+            if (this._candidateHasAnyData(player)) return;
+            const v = player.video;
+            const noSource = Boolean(v && v.networkState === 3);
+            console.warn('[PlaybackEngine] Source sent nothing in ' + Math.round(ms / 1000) + 's' + (noSource ? ' (no source)' : '') + ', trying the next one');
+            this.tryNextCandidate(player, item, sessionId);
+        }, ms);
+        player._zeroByteTimer = id;
     },
 
     startWatchdog(player, item, sessionId, timeoutMs = 8500) {
@@ -531,6 +579,8 @@ window.IPTV.PlaybackEngine = {
         // A slow line or a slow panel can take a long time to deliver the first frame. Wait for
         // it, and keep waiting while bytes are still arriving, instead of giving up early.
         this.startWatchdog(player, item, currentSessionId, isLive ? 15000 : 45000);
+        // A source that never sends a byte is abandoned early; a slow one keeps its full window.
+        this.startZeroByteCheck(player, item, currentSessionId, isLive ? 8000 : 12000);
         const profile = this.getEngineProfile();
 
         const armStallMonitor = (engineName) => {

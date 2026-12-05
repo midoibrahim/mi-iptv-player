@@ -2432,6 +2432,108 @@ test('Images.attach walks the artwork ladder and reports failure once', async ()
     assert.equal(emptyFailed, 1);
 });
 
+test('Images.attach times a silent poster out and tries the next candidate', async () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+    // Short deadlines keep the test quick; the shipped values are 8s desktop / 10s TV.
+    I.DEADLINE_MS_DESKTOP = 10;
+    I.RETRY_DELAY_MS = 5;
+    const conn = { server: 'http://panel.example.com:8080' };
+
+    // A host that accepts the connection and never answers used to hold the image forever: the
+    // card stayed blank and the ladder never advanced. The deadline moves to the next candidate.
+    const tried = [];
+    let failed = 0;
+    const silent = {
+        onerror: null,
+        onload: null,
+        set src(v) { tried.push(v); },
+        get src() { return tried[tried.length - 1] || ''; }
+    };
+    I.attach(silent, 'http://panel.example.com:8080/images/a.jpg', conn, () => { failed++; });
+    assert.equal(tried[0], 'https://panel.example.com:8080/images/a.jpg', 'the https candidate is tried first');
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(tried.slice(0, 2), [
+        'https://panel.example.com:8080/images/a.jpg',
+        'http://panel.example.com:8080/images/a.jpg'
+    ], 'each silent candidate is abandoned at its deadline and the next one is tried');
+    assert.equal(failed, 1, 'the ladder ends in exactly one fallback, after its single retry');
+});
+
+test('Images caps how many posters load at the same time', async () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+    I.MAX_INFLIGHT_DESKTOP = 2;
+    I.DEADLINE_MS_DESKTOP = 1000;
+
+    const makeImg = () => ({
+        _src: '',
+        onerror: null,
+        onload: null,
+        set src(v) { this._src = v; },
+        get src() { return this._src; }
+    });
+
+    const a = makeImg();
+    const b = makeImg();
+    const c = makeImg();
+    I.attach(a, 'https://cdn.example.net/1.jpg', { server: '' }, () => {});
+    I.attach(b, 'https://cdn.example.net/2.jpg', { server: '' }, () => {});
+    I.attach(c, 'https://cdn.example.net/3.jpg', { server: '' }, () => {});
+
+    assert.equal(I.inflight(), 2, 'only the cap is in flight');
+    assert.equal(c.src, '', 'the third poster waits for a free slot');
+
+    a.onload();
+    assert.equal(c.src, 'https://cdn.example.net/3.jpg', 'a freed slot starts the queued poster');
+    assert.equal(I.inflight(), 2);
+    b.onload();
+    c.onload();
+    assert.equal(I.inflight(), 0);
+});
+
+test('PlaybackEngine abandons a source that sent nothing but keeps waiting for one that sent data', async () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/platform.js');
+    loadScript(env, 'IPTVPlayer/js/services/playbackEngine.js');
+    const { PlaybackEngine } = env.window.IPTV;
+
+    let nextCandidate = 0;
+    PlaybackEngine.tryNextCandidate = () => { nextCandidate++; };
+    const item = { type: 'movie', url: 'http://xtream.test:8080/movie/u/p/1.mp4' };
+
+    // A host that accepts the connection and sends nothing: readyState 0, nothing buffered.
+    const silent = {
+        _loadSessionId: 7, visible: true, currentItem: item, _avplayActive: false,
+        video: { readyState: 0, networkState: 2, buffered: { length: 0 }, currentTime: 0 }
+    };
+    PlaybackEngine.startZeroByteCheck(silent, item, 7, 10);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(nextCandidate, 1, 'a source with no bytes at all is abandoned early');
+
+    // A slow source that has metadata but is not playing yet keeps its full start window.
+    const slow = {
+        _loadSessionId: 8, visible: true, currentItem: item, _avplayActive: false,
+        video: { readyState: 1, networkState: 2, buffered: { length: 0 }, currentTime: 0 }
+    };
+    PlaybackEngine.startZeroByteCheck(slow, item, 8, 10);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(nextCandidate, 1, 'a slow source is not abandoned while it is delivering data');
+
+    // Clearing the watchdog also clears this check.
+    const cleared = {
+        _loadSessionId: 9, visible: true, currentItem: item, _avplayActive: false,
+        video: { readyState: 0, networkState: 2, buffered: { length: 0 }, currentTime: 0 }
+    };
+    PlaybackEngine.startZeroByteCheck(cleared, item, 9, 10);
+    PlaybackEngine.clearWatchdog(cleared);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(nextCandidate, 1, 'a cancelled check never fires');
+});
+
 test('the repository carries no Windows reserved device names', () => {
     // A shell redirect written for Windows (`where.exe ... 2>nul`) creates a real file called
     // `nul` on Linux and macOS, and Windows cannot check such a name out at all: one stray file

@@ -30,8 +30,42 @@ window.IPTV.XtreamService = {
         return this.streamUrl(conn, 'series', ep.id, ep.container_extension || 'mp4');
     },
 
+    REQUEST_TIMEOUT_MS: 20000,
+
+    /**
+     * fetch() never rejects when a provider accepts the connection and then stalls, which left
+     * "Connecting..." on screen forever. Every request now has a hard deadline.
+     */
+    fetchWithTimeout(url, timeoutMs) {
+        const ms = timeoutMs || this.REQUEST_TIMEOUT_MS;
+        return new Promise((resolve, reject) => {
+            let settled = false;
+            let timer = null;
+            let controller = null;
+            const finish = (fn, value) => {
+                if (settled) return;
+                settled = true;
+                if (timer) clearTimeout(timer);
+                fn(value);
+            };
+            if (typeof AbortController === 'function') {
+                controller = new AbortController();
+            }
+            timer = setTimeout(() => {
+                if (settled) return;
+                if (controller) { try { controller.abort(); } catch (e) {} }
+                finish(reject, new Error(`Request timed out after ${Math.round(ms / 1000)}s`));
+            }, ms);
+            const opts = controller ? { signal: controller.signal } : undefined;
+            fetch(url, opts).then(
+                (resp) => finish(resolve, resp),
+                (err) => finish(reject, err)
+            );
+        });
+    },
+
     async fetchJson(url) {
-        const resp = await fetch(url);
+        const resp = await this.fetchWithTimeout(url);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         return resp.json();
     },
@@ -129,7 +163,7 @@ window.IPTV.XtreamService = {
                 category: catName,
                 categoryId: m.category_id,
                 url: this.streamUrl(conn, 'movie', sid, m.container_extension || 'mp4'),
-                plot: i < 15 ? (m.plot || '') : '',
+                plot: m.plot || '',
                 rating: m.rating || '',
                 year: m.year || ''
             };
@@ -156,7 +190,7 @@ window.IPTV.XtreamService = {
                 poster: s.cover || '',
                 category: catName,
                 categoryId: s.category_id,
-                plot: i < 15 ? (s.plot || '') : '',
+                plot: s.plot || '',
                 rating: s.rating || '',
                 year: s.year || ''
             };

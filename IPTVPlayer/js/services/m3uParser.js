@@ -7,7 +7,11 @@ window.IPTV = window.IPTV || {};
 window.IPTV.M3UParser = {
     async load(url, onProgress) {
         if (onProgress) onProgress('Downloading M3U playlist...');
-        const resp = await fetch(url);
+        // Same hard deadline as the Xtream loader: a stalled playlist host must not hang the app.
+        const fetcher = (window.IPTV.XtreamService && typeof window.IPTV.XtreamService.fetchWithTimeout === 'function')
+            ? window.IPTV.XtreamService.fetchWithTimeout(url, 45000)
+            : fetch(url);
+        const resp = await fetcher;
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const text = await resp.text();
 

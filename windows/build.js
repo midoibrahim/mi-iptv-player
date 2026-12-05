@@ -45,7 +45,7 @@ const iconFile = path.join(__dirname, 'icon.ico');
 let packagerCmd = `npx @electron/packager . "MI IPTV Player" ` +
     `--platform=win32 --arch=x64 --out="${outDir}" ` +
     `--overwrite --asar --prune=true ` +
-    `--app-version="1.1.1"`;
+    `--app-version="1.1.2"`;
 
 if (fs.existsSync(iconFile)) {
     packagerCmd += ` --icon="${iconFile}"`;
@@ -80,7 +80,7 @@ if (fs.existsSync(appDir)) {
 }
 
 console.log('\n[3/4] Creating portable distribution ZIP archive...');
-const zipOutput = path.join(__dirname, '../dist/MI-IPTV-Player-v1.1.1-windows-x64.zip');
+const zipOutput = path.join(__dirname, '../dist/MI-IPTV-Player-v1.1.2-windows-x64.zip');
 const packagedDir = path.join(outDir, 'MI IPTV Player-win32-x64');
 if (fs.existsSync(zipOutput)) {
     try { fs.unlinkSync(zipOutput); } catch (e) {}

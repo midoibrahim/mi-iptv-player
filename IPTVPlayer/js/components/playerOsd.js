@@ -233,8 +233,13 @@ window.IPTV.PlayerOsd = {
         if (!player.banner) return;
         const logo = document.getElementById('banner-logo');
         if (logo) {
-            logo.src = item.logo || item.poster || '';
-            logo.style.display = (item.logo || item.poster) ? 'block' : 'none';
+            const logoSrc = item.logo || item.poster || '';
+            logo.style.display = logoSrc ? 'block' : 'none';
+            if (logoSrc && window.IPTV.Images) {
+                window.IPTV.Images.attach(logo, logoSrc, null, function() { logo.style.display = 'none'; });
+            } else {
+                logo.src = logoSrc;
+            }
         }
 
         const nameEl = document.getElementById('banner-name');

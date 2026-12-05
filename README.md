@@ -6,11 +6,35 @@ Supports **Xtream Codes API** and **M3U / M3U8 playlists**, Live TV with side-dr
 
 ---
 
+## What changed in 1.1.2
+
+Fixes artwork that never appeared on the TV: posters, channel logos and episode thumbnails
+stayed blank while the rest of the app worked. Tests went from 53 to 55.
+
+- **Artwork URLs get a ladder instead of a single try.** Provider artwork is not always usable
+  as it arrives: a relative path, a protocol-relative path, a value padded with whitespace, or a
+  plain `http` URL while the packaged app runs from a secure origin. `js/core/images.js` builds
+  an ordered list for each reference - https first when the app itself is secure, then the URL
+  exactly as the provider gave it, then the same path on the panel host (panels often hand out a
+  CDN host the TV cannot reach while serving the same `/images` path themselves) - and the image
+  walks it on error before giving up.
+- **One delayed retry per image.** After the ladder is exhausted the first candidate is tried
+  once more after 1.2s, so a hiccup on the first request does not cost the poster for the whole
+  session.
+- **A queued poster is never dropped.** The TV poster queue skipped any card that was not in the
+  document at pump time and deleted it from the queue, which left posters permanently blank on
+  slow grids. Every queued card is now assigned.
+- **A card without artwork falls back to a named tile.** `replaceWith` is missing on some TV
+  engines, where the old error handler threw and left a broken image in place; the fallback now
+  uses `replaceChild` and hides the image when there is no parent.
+- **The hero banner, the series poster, the episode thumbnails and the player banner logo use the
+  same resolver**, so all artwork behaves the same way.
+
 ## What changed in 1.1.1
 
 Fixes a regression from 1.1.0's request deadlines. Tests went from 46 to 53.
 
-- **A slow provider no longer empties Movies and Series.** The 20s deadline added in 1.1.0 was applied to the whole-catalog lists (`get_live_streams`, `get_vod_streams`, `get_series`) and to `get_series_info`, which are the multi-megabyte responses, and a timeout was swallowed into an empty list. A panel that took longer than 20s to answer therefore lost Movies and Series, and the background refresh wrote that empty list into the catalog cache, taking their posters with it. Catalog lists now get a 60s deadline and one retry, `get_series_info` gets the same deadline, and a section that still fails is reported by name.
+- **A slow provider no longer empties Movies and Series.** The 20s deadline added in 1.1.0 was applied to the whole-catalog lists (`get_live_streams`, `get_vod_streams`, `get_series`) and to `get_series_info`, which are the multi-megabyte responses, and a timeout was swallowed into an empty list. A panel that took longer than 20s to answer therefore lost Movies and Series, and the background refresh wrote that empty list into the catalog cache, taking their posters with it. Catalog lists now get a 180s deadline and one retry, `get_series_info` gets the same deadline, and a section that still fails is reported by name.
 - **Deadlines are generous now.** A slow line or a slow provider is not a broken one: small API calls wait 60s, the whole-catalog lists and `get_series_info` wait 180s, a playlist download waits 180s, and a movie or episode gets 45s to deliver its first frame, extended twice more while bytes are still arriving. Live keeps a short 15s so channel surfing stays quick.
 - **A catalog cache from an older build is ignored once.** `CatalogCache` now carries a version; a record written by 1.1.0 (which could cache an empty Movies and Series list) is skipped, so an upgrade is never stuck with it for the whole TTL.
 - **A TV is never detected as less than before.** `Platform.isWebOS()` still excludes the desktop and Tizen builds, but on a TV it answers exactly as 1.0.0 did (any webOS global) plus the webOS user agent.
@@ -51,7 +75,7 @@ Fixes from a full code review of 1.0.0. Tests went from 39 to 43.
 
 | Platform | Target OS / Runtime | Output Package | Guide |
 |---|---|---|---|
-| **LG Smart TVs** | webOS 3.0 – 25+ (Chromium 38 – 108+) | `dist/com.miiptv.player_1.1.1_all.ipk` | [LG webOS Guide](docs/WEBOS.md) |
+| **LG Smart TVs** | webOS 3.0 – 25+ (Chromium 38 – 108+) | `dist/com.miiptv.player_1.1.2_all.ipk` | [LG webOS Guide](docs/WEBOS.md) |
 | **Samsung Smart TVs** | Tizen 2.4 – 8.0+ (Firmware v1510+) | `dist/MIIPTVPlayer.wgt` & USB `userwidget/` | [Samsung Tizen Guide](docs/TIZEN.md) |
 | **Windows Desktop** | Windows 10 & 11 x64 (Electron) | `dist/windows/MI IPTV Player-win32-x64/` | [Windows Desktop Guide](docs/WINDOWS.md) |
 
@@ -210,7 +234,7 @@ start "" "dist\windows\MI IPTV Player-win32-x64\MI IPTV Player.exe"
 │   └── characterization.test.js # 43 node:test platform & service assertions
 │
 ├── dist/                        # Built Distribution Artifacts
-│   ├── com.miiptv.player_1.1.1_all.ipk            # LG webOS TV package
+│   ├── com.miiptv.player_1.1.2_all.ipk            # LG webOS TV package
 │   ├── MIIPTVPlayer.wgt                           # Samsung Tizen LAN package
 │   ├── tizen-usb/userwidget/MIIPTVPlayer.wgt      # Samsung Tizen USB flash drive package
 │   └── windows/MI IPTV Player-win32-x64/          # Windows Desktop portable application

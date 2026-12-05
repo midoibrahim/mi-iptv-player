@@ -181,7 +181,10 @@ window.IPTV.HomeView = {
             const banner = document.getElementById('hero-banner');
             const poster = heroItem.poster || heroItem.logo;
             if (banner && poster) {
-                banner.style.backgroundImage = `url(${poster})`;
+                const bannerUrl = (window.IPTV.Images && window.IPTV.Images.backgroundUrl)
+                    ? (window.IPTV.Images.backgroundUrl(poster) || poster)
+                    : poster;
+                banner.style.backgroundImage = `url(${bannerUrl})`;
                 banner.style.backgroundSize = 'cover';
                 banner.style.backgroundPosition = 'center';
             }

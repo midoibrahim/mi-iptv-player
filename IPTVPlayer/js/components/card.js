@@ -50,12 +50,26 @@ window.IPTV.Card = {
         }
     },
 
+    /**
+     * Sets one poster through the artwork ladder in js/core/images.js: a provider URL that is
+     * relative, plain http or on a host the TV cannot reach still gets its chance before the
+     * card falls back to a tile with the item's name.
+     */
+    _assignPoster(img, src) {
+        if (!img || !src) return;
+        if (window.IPTV && window.IPTV.Images) {
+            window.IPTV.Images.attach(img, src, null, img._posterFail);
+            return;
+        }
+        img.src = src;
+    },
+
     _scheduleLazyImg(img, src) {
         if (!img || !src) return;
 
         // Desktop: assign immediately (windowed grid already caps mounted cards to ~45)
         if (!this._isTv()) {
-            img.src = src;
+            this._assignPoster(img, src);
             return;
         }
 
@@ -64,11 +78,13 @@ window.IPTV.Card = {
             this._immediateQuota--;
             clearTimeout(this._quotaResetTimer);
             this._quotaResetTimer = setTimeout(() => { this._immediateQuota = 16; }, 180);
-            img.src = src;
+            this._assignPoster(img, src);
             return;
         }
 
-        // Remaining TV cards stagger LIFO (newest visible cards load first!)
+        // Remaining TV cards stagger LIFO (newest visible cards load first!). A queued card is
+        // always assigned in the end: dropping it because it was not in the document yet left
+        // posters permanently blank on slow grids.
         img.dataset.src = src;
         this._lazyQueue.push(img);
         if (!this._lazyTimer) {
@@ -76,11 +92,11 @@ window.IPTV.Card = {
                 let loaded = 0;
                 while (this._lazyQueue.length > 0 && loaded < 8) {
                     const nextImg = this._lazyQueue.pop();
-                    if (nextImg && nextImg.dataset && nextImg.dataset.src && (typeof document === 'undefined' || !document.contains || document.contains(nextImg))) {
-                        nextImg.src = nextImg.dataset.src;
-                        delete nextImg.dataset.src;
-                        loaded++;
-                    }
+                    if (!nextImg || !nextImg.dataset || !nextImg.dataset.src) continue;
+                    const nextSrc = nextImg.dataset.src;
+                    delete nextImg.dataset.src;
+                    loaded++;
+                    this._assignPoster(nextImg, nextSrc);
                 }
                 if (this._lazyQueue.length > 0) {
                     this._lazyTimer = setTimeout(pump, 35);
@@ -96,8 +112,9 @@ window.IPTV.Card = {
         if (!cardEl) return;
         const img = cardEl._img || (cardEl.querySelector && cardEl.querySelector('img[data-src]'));
         if (img && img.dataset && img.dataset.src) {
-            img.src = img.dataset.src;
+            const src = img.dataset.src;
             delete img.dataset.src;
+            this._assignPoster(img, src);
         }
     },
 
@@ -139,9 +156,25 @@ window.IPTV.Card = {
             img.className = 'card-poster';
             img.alt = '';
             img.decoding = 'async';
-            img.onerror = function() {
-                this.replaceWith(createFallback());
+            // Replace the poster with a named tile. replaceWith is missing on some TV engines,
+            // where the old handler threw and left a broken image in place.
+            img._posterFail = function() {
+                const fallback = createFallback();
+                try {
+                    if (typeof img.replaceWith === 'function') {
+                        img.replaceWith(fallback);
+                        return;
+                    }
+                } catch (e) {}
+                try {
+                    if (img.parentNode) {
+                        img.parentNode.replaceChild(fallback, img);
+                        return;
+                    }
+                    img.style.display = 'none';
+                } catch (e) {}
             };
+            img.onerror = img._posterFail;
             card.appendChild(img);
             card._img = img;
             this._scheduleLazyImg(img, posterSrc);

@@ -6,7 +6,7 @@ node_modules/
 
 # Ignore extra/legacy IPKs, zips, and store icon drafts in dist/, keep only final packages
 /dist/*
-!/dist/com.miiptv.player_1.1.1_all.ipk
+!/dist/com.miiptv.player_1.1.2_all.ipk
 !/dist/MIIPTVPlayer.wgt
 !/dist/tizen-usb/
 !/dist/tizen-usb/**

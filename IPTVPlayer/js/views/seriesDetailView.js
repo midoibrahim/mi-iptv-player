@@ -90,9 +90,13 @@ window.IPTV.SeriesDetailView = {
         this.updateFavoriteState();
         
         const posterEl = document.getElementById('series-poster');
-        posterEl.src = seriesInfo.poster || '';
-        posterEl.onerror = function() { this.style.display = 'none'; };
         posterEl.style.display = seriesInfo.poster ? 'block' : 'none';
+        if (seriesInfo.poster && window.IPTV.Images) {
+            window.IPTV.Images.attach(posterEl, seriesInfo.poster, null, function() { posterEl.style.display = 'none'; });
+        } else {
+            posterEl.src = seriesInfo.poster || '';
+            posterEl.onerror = function() { this.style.display = 'none'; };
+        }
 
         const yearEl = document.getElementById('series-year');
         yearEl.textContent = seriesInfo.year ? `Year: ${seriesInfo.year}` : '';
@@ -235,10 +239,15 @@ window.IPTV.SeriesDetailView = {
             if (thumb) {
                 const img = document.createElement('img');
                 img.className = 'episode-thumb';
-                img.src = thumb;
                 img.alt = '';
                 img.decoding = 'async';
-                img.onerror = function() { this.style.display = 'none'; };
+                const hideThumb = function() { img.style.display = 'none'; };
+                if (window.IPTV.Images) {
+                    window.IPTV.Images.attach(img, thumb, null, hideThumb);
+                } else {
+                    img.onerror = hideThumb;
+                    img.src = thumb;
+                }
                 thumbContainer.appendChild(img);
             }
             const playIcon = document.createElement('div');

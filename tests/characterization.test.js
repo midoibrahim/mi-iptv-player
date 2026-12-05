@@ -2348,3 +2348,86 @@ test('a catalog cache written by another build version is ignored once', async (
     CatalogCache.VERSION = CatalogCache.VERSION + 1;
     assert.equal(await CatalogCache.get(conn), null, 'a record from an older build is ignored');
 });
+
+test('Images.candidates resolves relative, protocol-relative and plain-http artwork URLs', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+    const xconn = { server: 'https://panel.example.com:8443' };
+    const m3u = { type: 'm3u', url: 'https://list.example.net/tv.m3u' };
+
+    // Arrays come back from the sandbox realm, so compare their contents as plain lists.
+    const list = (url, conn) => Array.from(I.candidates(url, conn)).join(' | ');
+
+    // A plain-http poster is tried over https first, then exactly as the provider gave it.
+    assert.equal(list('http://panel.example.com:8443/images/a.jpg', xconn),
+        'https://panel.example.com:8443/images/a.jpg | http://panel.example.com:8443/images/a.jpg');
+
+    // A rooted path is resolved against the panel origin.
+    assert.equal(list('/images/b.jpg', xconn), 'https://panel.example.com:8443/images/b.jpg');
+
+    // A relative path gets the panel origin too.
+    assert.equal(list('images/c.jpg', xconn), 'https://panel.example.com:8443/images/c.jpg');
+
+    // Protocol-relative and whitespace-padded values are repaired, and a foreign CDN host keeps
+    // the panel host as the last resort for the same path.
+    assert.equal(list('  //cdn.example.net/p/d.jpg\n', xconn),
+        'https://cdn.example.net/p/d.jpg | https://panel.example.com:8443/p/d.jpg');
+
+    // An https URL is left alone apart from the panel fallback.
+    assert.equal(list('https://cdn.example.net/p/e.jpg', xconn),
+        'https://cdn.example.net/p/e.jpg | https://panel.example.com:8443/p/e.jpg');
+
+    // M3U profiles keep their playlist host as the base.
+    assert.equal(list('logo.png', m3u), 'https://list.example.net/logo.png');
+
+    // Nothing usable in, nothing out.
+    assert.equal(list('', xconn), '');
+    assert.equal(list('null', xconn), '');
+    assert.equal(I.backgroundUrl('//cdn.example.net/p/f.jpg', xconn), 'https://cdn.example.net/p/f.jpg');
+});
+
+test('Images.attach walks the artwork ladder and reports failure once', async () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+    const conn = { server: 'https://panel.example.com:8443' };
+
+    const makeImg = (failFor) => {
+        const img = {
+            _src: '',
+            onerror: null,
+            set src(v) { this._src = v; },
+            get src() { return this._src; }
+        };
+        img._failFor = failFor || [];
+        return img;
+    };
+
+    // First candidate fails, the second one is used.
+    const img = makeImg();
+    let failed = 0;
+    I.attach(img, 'http://panel.example.com:8443/images/a.jpg', conn, () => { failed++; });
+    assert.equal(img.src, 'https://panel.example.com:8443/images/a.jpg');
+    img.onerror();
+    assert.equal(img.src, 'http://panel.example.com:8443/images/a.jpg');
+    assert.equal(failed, 0, 'the ladder is not exhausted yet');
+
+    // Every candidate failing ends in one fallback call, after one delayed retry of the ladder.
+    I.RETRY_DELAY_MS = 5;
+    const dead = makeImg();
+    let deadFailed = 0;
+    I.attach(dead, 'https://only.example.net/z.jpg', { server: '' }, () => { deadFailed++; });
+    assert.equal(dead.src, 'https://only.example.net/z.jpg');
+    dead.onerror();
+    assert.equal(deadFailed, 0, 'the retry has not happened yet');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(dead.src, 'https://only.example.net/z.jpg', 'the ladder is retried once');
+    dead.onerror();
+    assert.equal(deadFailed, 1, 'the card falls back once');
+
+    // No usable URL at all falls back immediately.
+    let emptyFailed = 0;
+    I.attach(makeImg(), '', conn, () => { emptyFailed++; });
+    assert.equal(emptyFailed, 1);
+});

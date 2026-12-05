@@ -222,6 +222,10 @@ window.IPTV.KeyHandler = {
         if (e.ctrlKey || e.metaKey || e.altKey) return false;
         const key = e.key;
         const code = e.keyCode || e.which;
+        // On the desktop build F is the full-screen key (bound in the platform layer), so it
+        // must not also toggle a favorite on the same press.
+        const isDesktop = window.IPTV.Platform && typeof window.IPTV.Platform.isDesktop === 'function' && window.IPTV.Platform.isDesktop();
+        if (isDesktop && (key === 'f' || key === 'F' || code === 70)) return false;
         return (
             key === 'f' || key === 'F' ||
             key === 'Favorite' ||

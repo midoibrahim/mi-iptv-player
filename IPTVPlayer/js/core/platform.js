@@ -20,7 +20,13 @@ window.IPTV.Platform = {
     },
 
     isWebOS() {
-        return !!(window.webOS || window.PalmSystem || window.webOSSystem);
+        // The bundled webOSTV.js library loads on every platform and defines window.webOS,
+        // so the global alone proves nothing: it made the Windows build take the TV code paths.
+        // Require a webOS TV user agent, or a runtime global only a real webOS TV provides.
+        if (this.isDesktop() || this.isTizen()) return false;
+        const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+        if (/Web0S|webOS[.]TV|NetCast|LG Browser/i.test(ua)) return true;
+        return !!(window.PalmSystem || window.webOSSystem);
     },
 
     isTizen() {
@@ -133,9 +139,14 @@ window.IPTV.Platform = {
         const fitWindow = () => {
             const app = document.getElementById('app');
             if (!app) return;
-            const scaleX = window.innerWidth / 1920;
-            const scaleY = window.innerHeight / 1080;
-            app.style.transform = `scale(${scaleX}, ${scaleY})`;
+            // One scale for both axes. Scaling width and height separately stretched the whole
+            // interface on any window that is not exactly 16:9 (1920x1200 came out ~11% too tall).
+            // Letterbox and centre instead.
+            const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            const offsetX = Math.max(0, (window.innerWidth - 1920 * scale) / 2);
+            const offsetY = Math.max(0, (window.innerHeight - 1080 * scale) / 2);
+            app.style.transformOrigin = '0 0';
+            app.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
         };
 
         window.addEventListener('resize', fitWindow);

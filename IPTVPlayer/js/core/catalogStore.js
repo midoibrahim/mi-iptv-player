@@ -83,6 +83,23 @@ window.IPTV.CatalogStore = {
         return this.categories;
     },
 
+    /**
+     * A catalog section that failed to download must not replace the one already loaded: an
+     * empty list here used to wipe Movies or Series (and their posters) from the app and from
+     * the cache until the next successful refresh.
+     */
+    mergeFailedSections(data) {
+        if (!data) return data;
+        const failed = Array.isArray(data.failedSections) ? data.failedSections : [];
+        if (!failed.length) return data;
+        const merged = Object.assign({}, data);
+        if (failed.indexOf('live') !== -1 && this.getLive().length) merged.liveChannels = this.getLive();
+        if (failed.indexOf('movies') !== -1 && this.getMovies().length) merged.movies = this.getMovies();
+        if (failed.indexOf('series') !== -1 && this.getSeries().length) merged.series = this.getSeries();
+        delete merged.failedSections;
+        return merged;
+    },
+
     favKey(item) {
         if (!item) return '';
         if (typeof item === 'string' || typeof item === 'number') return String(item);

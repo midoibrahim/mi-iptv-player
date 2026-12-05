@@ -36,7 +36,7 @@ if %PKG_ERR% EQU 0 (
     echo 1. Connect to TV:
     echo    ares-setup-device
     echo 2. Install on TV:
-    echo    ares-install -d myTV "..\dist\com.miiptv.player_1.1.0_all.ipk"
+    echo    ares-install -d myTV "..\dist\com.miiptv.player_1.1.1_all.ipk"
     echo 3. Launch on TV:
     echo    ares-launch -d myTV com.miiptv.player
     echo 4. Debug / Live Inspect:

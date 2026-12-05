@@ -393,10 +393,11 @@ class IPTVApp {
                         this._bgRefreshTimer = setTimeout(apply, 15000);
                         return;
                     }
+                    const nextCatalog = this.store.mergeFailedSections(freshData);
                     if (window.IPTV.CatalogCache) {
-                        window.IPTV.CatalogCache.set(conn, freshData);
+                        window.IPTV.CatalogCache.set(conn, nextCatalog);
                     }
-                    this.store.setCatalog(conn, freshData);
+                    this.store.setCatalog(conn, nextCatalog);
                     this._refreshBrowseViews(true);
                 };
                 apply();
@@ -413,6 +414,17 @@ class IPTVApp {
             return window.IPTV.XtreamService.loadAll(conn, onProgress);
         }
         return window.IPTV.M3UParser.load(conn.url, onProgress);
+    }
+
+    /**
+     * Says which catalog sections the provider did not answer for. The old behaviour was silence:
+     * a timed-out list looked exactly like a provider with no movies.
+     */
+    _warnFailedSections(failed) {
+        if (!failed || !failed.length) return;
+        const names = failed.map((s) => (s === 'live' ? 'Live TV' : (s === 'movies' ? 'Movies' : 'Series')));
+        console.warn('[App] Catalog sections did not load:', failed.join(', '));
+        this.toast(names.join(' and ') + ' did not load from the provider. Reopen the app to try again.', 6000);
     }
 
     async connect(conn) {
@@ -449,11 +461,14 @@ class IPTVApp {
             // 2. Cold connect: fetch from network and populate cache
             const data = await this._fetchCatalogFromNetwork(conn, (msg) => this.setLoadingText(msg));
             window.IPTV.Storage.saveConnection(conn);
-            if (window.IPTV.CatalogCache) {
+            const failed = (data && Array.isArray(data.failedSections)) ? data.failedSections : [];
+            // Do not cache an incomplete catalog: a cache hit would skip the retry for its whole TTL.
+            if (window.IPTV.CatalogCache && !failed.length) {
                 window.IPTV.CatalogCache.set(conn, data);
             }
             this.hideLoading();
             this._applyCatalogData(conn, data, true);
+            this._warnFailedSections(failed);
         } catch(err) {
             this.hideLoading();
             this.toast('Connection failed: ' + (err.message || 'Unknown error'));

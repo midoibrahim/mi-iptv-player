@@ -9,9 +9,13 @@
 window.IPTV = window.IPTV || {};
 
 window.IPTV.Http = {
-    // Xtream API calls are small; a playlist can be tens of megabytes.
+    // Most Xtream API calls are small; a playlist can be tens of megabytes.
     REQUEST_TIMEOUT_MS: 20000,
     PLAYLIST_TIMEOUT_MS: 45000,
+    // The whole-catalog lists (get_live_streams, get_vod_streams, get_series) are the
+    // tens-of-megabytes case even on the Xtream API: a large panel builds the entire JSON
+    // before it answers, so the small-call deadline cut Movies and Series off mid-load.
+    CATALOG_TIMEOUT_MS: 60000,
 
     fetchWithTimeout(url, timeoutMs) {
         const ms = timeoutMs || this.REQUEST_TIMEOUT_MS;

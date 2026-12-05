@@ -2162,3 +2162,82 @@ test('M3UParser.load gives up on a stalled playlist host through the shared clie
 
     await assert.rejects(env.window.IPTV.M3UParser.load('http://stalled.test/list.m3u'), /timed out/);
 });
+
+test('catalog lists get the catalog deadline, not the small-call deadline', async () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
+    loadScript(env, 'IPTVPlayer/js/services/xtreamService.js');
+    const { XtreamService, Http } = env.window.IPTV;
+    assert.ok(Http.CATALOG_TIMEOUT_MS > Http.REQUEST_TIMEOUT_MS, 'catalog lists need more time than a small API call');
+
+    const timeouts = [];
+    XtreamService.fetchJson = async (url, timeoutMs) => { timeouts.push(timeoutMs); return []; };
+    const result = await XtreamService.fetchCatalogList('http://p.test/player_api.php?action=get_vod_streams', 'Movies');
+    assert.deepEqual(timeouts, [Http.CATALOG_TIMEOUT_MS]);
+    assert.equal(result.ok, true);
+});
+
+test('a failed catalog section is retried and named instead of silently emptied', async () => {
+    let vodCalls = 0;
+    const env = createBrowserEnv({
+        fetch: async (url) => {
+            if (url.indexOf('get_vod_streams') >= 0) {
+                vodCalls++;
+                throw new Error('Request timed out after 60s');
+            }
+            const body = url.indexOf('get_live_streams') >= 0
+                ? [{ stream_id: 1, name: 'Ch 1', category_id: 1 }]
+                : (url.indexOf('player_api.php') >= 0 ? { user_info: { auth: 1 } } : []);
+            return { ok: true, status: 200, json: async () => body };
+        }
+    });
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
+    loadScript(env, 'IPTVPlayer/js/services/xtreamService.js');
+
+    const data = await env.window.IPTV.XtreamService.loadAll({ type: 'xtream', server: 'http://p.test', user: 'u', pass: 'p' });
+    assert.equal(vodCalls, 2, 'the movies list is retried once');
+    assert.deepEqual(Array.from(data.failedSections), ['movies']);
+    assert.equal(data.movies.length, 0);
+    assert.equal(data.liveChannels.length, 1, 'the sections that answered are kept');
+});
+
+test('CatalogStore keeps a loaded section when a refresh reports it failed', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/catalogStore.js');
+    const { CatalogStore } = env.window.IPTV;
+    const conn = { type: 'xtream', server: 'http://p.test', user: 'u', pass: 'p' };
+    CatalogStore.setConnection(conn);
+    CatalogStore.setCatalog(conn, {
+        liveChannels: [{ id: '1', name: 'Ch 1', type: 'live' }],
+        movies: [{ id: '10', name: 'Movie', type: 'movie', poster: 'http://img/a.jpg' }],
+        series: [{ id: '20', name: 'Show', type: 'series' }],
+        categories: { live: [], movies: [], series: [] }
+    });
+
+    const merged = CatalogStore.mergeFailedSections({
+        liveChannels: [{ id: '1', name: 'Ch 1', type: 'live' }],
+        movies: [],
+        series: [],
+        categories: { live: [], movies: [], series: [] },
+        failedSections: ['movies', 'series']
+    });
+    assert.equal(merged.movies.length, 1, 'the movies already loaded survive a failed refresh');
+    assert.equal(merged.movies[0].poster, 'http://img/a.jpg');
+    assert.equal(merged.series.length, 1);
+    assert.equal(merged.liveChannels.length, 1);
+    assert.equal(merged.failedSections, undefined);
+
+    const fresh = { liveChannels: [], movies: [], series: [], categories: {}, failedSections: [] };
+    assert.equal(CatalogStore.mergeFailedSections(fresh), fresh, 'a clean refresh is used as-is');
+});
+
+test('getSeriesInfo waits like a catalog list, not like a small API call', async () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
+    loadScript(env, 'IPTVPlayer/js/services/xtreamService.js');
+    const { XtreamService, Http } = env.window.IPTV;
+    const timeouts = [];
+    XtreamService.fetchJson = async (url, timeoutMs) => { timeouts.push(timeoutMs); return { episodes: {} }; };
+    await XtreamService.getSeriesInfo({ type: 'xtream', server: 'http://p.test', user: 'u', pass: 'p' }, 42);
+    assert.deepEqual(timeouts, [Http.CATALOG_TIMEOUT_MS]);
+});

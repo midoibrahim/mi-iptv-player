@@ -38,8 +38,29 @@ window.IPTV.XtreamService = {
         return window.IPTV.Http.fetchWithTimeout(url, timeoutMs);
     },
 
-    fetchJson(url) {
-        return window.IPTV.Http.fetchJson(url);
+    fetchJson(url, timeoutMs) {
+        return window.IPTV.Http.fetchJson(url, timeoutMs);
+    },
+
+    /**
+     * One catalog list (Live, Movies or Series). These are the big responses, so they get the
+     * catalog deadline and one retry instead of the small-call deadline. Resolves with
+     * { ok, data, error } rather than throwing, so the caller can say which section failed
+     * instead of silently showing it as empty.
+     */
+    async fetchCatalogList(url, label) {
+        const timeout = window.IPTV.Http.CATALOG_TIMEOUT_MS;
+        try {
+            return { ok: true, data: await this.fetchJson(url, timeout) };
+        } catch (firstErr) {
+            console.warn(`[XtreamService] ${label} list failed (${firstErr.message}); retrying once`);
+        }
+        try {
+            return { ok: true, data: await this.fetchJson(url, timeout) };
+        } catch (secondErr) {
+            console.warn(`[XtreamService] ${label} list failed again (${secondErr.message})`);
+            return { ok: false, data: [], error: secondErr.message || 'request failed' };
+        }
     },
 
     buildCatMap(cats) {
@@ -84,8 +105,14 @@ window.IPTV.XtreamService = {
         const seriesCatMap = this.buildCatMap(categories.series);
 
         // 3. Streams (fetch & normalize sequentially so raw server JSON arrays are released before the next section)
+        // A section that fails keeps its name in failedSections: the caller must not treat it as
+        // an empty catalog, or a timeout would wipe the section it already has.
+        const failedSections = [];
+
         if (onProgress) onProgress('Loading live channels...');
-        let rawLive = await this.fetchJson(`${base}/player_api.php?${auth}&action=get_live_streams`).catch(() => []);
+        const liveList = await this.fetchCatalogList(`${base}/player_api.php?${auth}&action=get_live_streams`, 'Live');
+        if (!liveList.ok) failedSections.push('live');
+        let rawLive = liveList.data;
         const liveArr = Array.isArray(rawLive) ? rawLive : [];
         if (onProgress && liveArr.length > 0) onProgress(`Indexing ${liveArr.length} live channels...`);
         await this._yieldToMain();
@@ -115,7 +142,9 @@ window.IPTV.XtreamService = {
 
         // Map movies (VOD)
         if (onProgress) onProgress('Loading movies...');
-        let rawVod = await this.fetchJson(`${base}/player_api.php?${auth}&action=get_vod_streams`).catch(() => []);
+        const vodList = await this.fetchCatalogList(`${base}/player_api.php?${auth}&action=get_vod_streams`, 'Movies');
+        if (!vodList.ok) failedSections.push('movies');
+        let rawVod = vodList.data;
         const vodArr = Array.isArray(rawVod) ? rawVod : [];
         if (onProgress && vodArr.length > 0) onProgress(`Indexing ${vodArr.length} movies...`);
         await this._yieldToMain();
@@ -144,7 +173,9 @@ window.IPTV.XtreamService = {
 
         // Map series
         if (onProgress) onProgress('Loading series...');
-        let rawSer = await this.fetchJson(`${base}/player_api.php?${auth}&action=get_series`).catch(() => []);
+        const serList = await this.fetchCatalogList(`${base}/player_api.php?${auth}&action=get_series`, 'Series');
+        if (!serList.ok) failedSections.push('series');
+        let rawSer = serList.data;
         const serArr = Array.isArray(rawSer) ? rawSer : [];
         if (onProgress && serArr.length > 0) onProgress(`Indexing ${serArr.length} series...`);
         await this._yieldToMain();
@@ -174,14 +205,20 @@ window.IPTV.XtreamService = {
             categories,
             liveChannels,
             movies,
-            series
+            series,
+            failedSections
         };
     },
 
     async getSeriesInfo(conn, seriesId) {
         const base = conn.server.replace(/\/+$/, '');
         const auth = `username=${encodeURIComponent(conn.user)}&password=${encodeURIComponent(conn.pass)}`;
-        return this.fetchJson(`${base}/player_api.php?${auth}&action=get_series_info&series_id=${seriesId}`);
+        // A long series returns its whole episode tree here, the same size class as a catalog
+        // list, so it gets the catalog deadline instead of the small-call one.
+        return this.fetchJson(
+            `${base}/player_api.php?${auth}&action=get_series_info&series_id=${seriesId}`,
+            window.IPTV.Http.CATALOG_TIMEOUT_MS
+        );
     },
 
     formatEpisodeTitle(rawTitle, seriesName, seasonNum, epNum) {

@@ -37,11 +37,98 @@ window.IPTV = window.IPTV || {};
         } catch (e) { return null; }
     }
 
+    /* ---- credential masking -------------------------------------------------
+       This panel exists to be screenshotted and sent, so no username, password
+       or token may ever reach the screen. The host, the path, the parameter
+       names, the status, the timings and whether a poster loaded all stay. */
+
+    var SECRET_PARAM = /^(user|user_?name|login|pass|pass_?word|pwd|pin|token|access_?token|refresh_?token|auth|authorization|api_?key|apikey|key|secret|client_?secret|sig|signature|session|session_?id|code)$/i;
+    var STREAM_KIND = /^(movie|series|live|timeshift|play|hls|stream|vod)$/i;
+    var URL_RE = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>()]+/gi;
+    var USERINFO_RE = /(^|[\s"'=(])([^\s"'\/@:=]+):([^\s"'\/@]+)@(?=[^\s"'\/@]+)/g;
+    var secrets = {};
+
+    function remember(v) {
+        v = (v == null) ? '' : String(v);
+        if (v.length >= 3 && v !== 'null' && v !== 'undefined') secrets[v] = true;
+    }
+
+    function rememberConnection() {
+        var c = conn() || {};
+        remember(c.username);
+        remember(c.password);
+        var srv = String(c.server || c.url || '');
+        var m = /^[a-z][a-z0-9+.-]*:\/\/([^@\/]+)@/i.exec(srv);
+        if (m) {
+            var bits = m[1].split(':');
+            remember(bits[0]);
+            if (bits[1]) { try { remember(decodeURIComponent(bits[1])); } catch (e) { remember(bits[1]); } }
+        }
+    }
+
+    /* Mask the credential parts of one URL and remember them for later text. */
+    function maskUrl(u) {
+        var str = String(u);
+        var m = /^([a-z][a-z0-9+.-]*:\/\/)([^\/?#]*)([^?#]*)(\?[^#]*)?(#[\s\S]*)?$/i.exec(str);
+        if (!m) return str;
+        var scheme = m[1], authority = m[2], path = m[3] || '', query = m[4] || '', hash = m[5] || '';
+        var at = authority.indexOf('@');
+        if (at >= 0) {
+            var userinfo = authority.slice(0, at).split(':');
+            remember(userinfo[0]);
+            if (userinfo[1]) remember(userinfo[1]);
+            authority = '***:***@' + authority.slice(at + 1);
+        }
+        var segs = path.split('/');
+        for (var i = 0; i < segs.length; i++) {
+            if (!STREAM_KIND.test(segs[i])) continue;
+            for (var k = i + 1; k <= i + 2 && k < segs.length; k++) {
+                if (!segs[k] || /\.[a-z0-9]{2,5}$/i.test(segs[k])) continue;
+                remember(segs[k]);
+                segs[k] = '***';
+            }
+            break;
+        }
+        for (var j = 0; j < segs.length; j++) {
+            if (segs[j].length >= 24 && /^[A-Za-z0-9._~-]+$/.test(segs[j]) && !/\.[a-z0-9]{2,5}$/i.test(segs[j])) {
+                remember(segs[j]);
+                segs[j] = '***';
+            }
+        }
+        path = segs.join('/');
+        if (query) {
+            query = query.replace(/([?&])([^=&#]+)=([^&#]*)/g, function (all, sep, name, val) {
+                var plain = name;
+                try { plain = decodeURIComponent(name); } catch (e) {}
+                if (SECRET_PARAM.test(plain)) {
+                    try { remember(decodeURIComponent(val)); } catch (e) { remember(val); }
+                    return sep + name + '=***';
+                }
+                return sep + name + '=' + val;
+            });
+        }
+        return scheme + authority + path + query + hash;
+    }
+
+    /* Mask every URL and every known secret value in a piece of text. */
+    function maskText(t) {
+        if (t == null) return '';
+        var out = String(t);
+        rememberConnection();
+        out = out.replace(URL_RE, function (u) { return maskUrl(u); });
+        out = out.replace(USERINFO_RE, '$1***:***@');
+        for (var k in secrets) {
+            if (!secrets.hasOwnProperty(k)) continue;
+            out = out.split(k).join('***');
+        }
+        return out;
+    }
+
     function sourceLine() {
         var c = conn() || {};
         var host = String(c.server || c.url || '').replace(/\/+$/, '');
         var kind = c.type || (c.username ? 'xtream' : '') || 'unknown';
-        return kind + (host ? ' @ ' + host : ' (no connection stored)');
+        return kind + (host ? ' @ ' + maskText(host) : ' (no connection stored)') + '   (credentials hidden as ***)';
     }
 
     function hasImage(item) {
@@ -172,11 +259,11 @@ window.IPTV = window.IPTV || {};
         } catch (e) {}
         var state = a.state === 'no-url' ? 'NO IMAGE FIELD' : (dims ? 'LOADED' : 'NO PIXELS');
         lines.push('[' + state + (dims ? ' ' + dims : '') + '] ' + a.name);
-        if (a.state === 'no-url') lines.push('   field: ' + a.raw);
-        else lines.push('   field: ' + (a.raw || '(empty)'));
-        lines.push('   url:   ' + a.url);
+        if (a.state === 'no-url') lines.push('   field: ' + maskText(a.raw));
+        else lines.push('   field: ' + (a.raw ? maskText(a.raw) : '(empty)'));
+        lines.push('   url:   ' + maskText(a.url));
         if (pr && pr.state === 'http') lines.push('   http:  ' + pr.status + ' ' + pr.text + ' ' + pr.ct + (pr.len ? ' ' + pr.len + ' bytes' : '') + ' in ' + pr.ms + 'ms');
-        else if (pr && pr.state === 'failed') lines.push('   http:  request failed - ' + pr.err + ' after ' + pr.ms + 'ms');
+        else if (pr && pr.state === 'failed') lines.push('   http:  request failed - ' + maskText(pr.err) + ' after ' + pr.ms + 'ms');
         else if (pr && pr.state === 'timeout') lines.push('   http:  no reply in ' + (WATCH_MS / 1000) + 's');
         else if (pr) lines.push('   http:  probing...');
         if (pr && pr.timing) lines.push('   time:  ' + pr.timing);
@@ -242,7 +329,7 @@ window.IPTV = window.IPTV || {};
         try { console.log('[Diag] artwork diagnostics on'); } catch (e) {}
     }
 
-    window.IPTV.Diag = { start: start, card: card, bind: bind, setUrl: setUrl, report: report, stats: s };
+    window.IPTV.Diag = { start: start, card: card, bind: bind, setUrl: setUrl, report: report, mask: maskText, stats: s };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();

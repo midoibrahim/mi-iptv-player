@@ -2114,3 +2114,21 @@ test('XtreamService keeps plot text past the first 15 movies and series', async 
     assert.equal(data.movies[0].plot, 'Plot 0');
     assert.equal(data.movies[19].plot, 'Plot 19');
 });
+
+test('TvServer only claims webOS where the platform adapter says so', () => {
+    const desktopEnv = createBrowserEnv({
+        webOS: { service: { request: () => {} } },
+        electronDesktop: {}
+    });
+    loadScript(desktopEnv, 'IPTVPlayer/js/core/platform.js');
+    loadScript(desktopEnv, 'IPTVPlayer/js/services/tvServer.js');
+    assert.equal(desktopEnv.window.IPTV.TvServer.isWebOS(), false, 'Windows must not start the Luna service');
+
+    const tvEnv = createBrowserEnv({
+        navigator: { userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36' },
+        webOS: { service: { request: () => {} } }
+    });
+    loadScript(tvEnv, 'IPTVPlayer/js/core/platform.js');
+    loadScript(tvEnv, 'IPTVPlayer/js/services/tvServer.js');
+    assert.equal(tvEnv.window.IPTV.TvServer.isWebOS(), true);
+});

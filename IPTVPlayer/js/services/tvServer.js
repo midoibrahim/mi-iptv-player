@@ -16,6 +16,12 @@ window.IPTV.TvServer = {
     info: null,
 
     isWebOS() {
+        // The vendored webOSTV.js exposes window.webOS.service on every platform, so ask the
+        // platform adapter (user agent plus webOS-only globals) rather than the global. Without
+        // this the Windows build tried to start the Luna service and waited 8 seconds for it.
+        if (window.IPTV && window.IPTV.Platform && typeof window.IPTV.Platform.isWebOS === 'function') {
+            return window.IPTV.Platform.isWebOS();
+        }
         return !!(window.webOS && window.webOS.service && typeof window.webOS.service.request === 'function');
     },
 

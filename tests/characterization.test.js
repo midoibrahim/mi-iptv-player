@@ -919,10 +919,18 @@ test('PlaybackEngine & StreamResolver handle desktop VOD proxy candidate and ini
     };
     PlaybackEngine.startWatchdog(mockPlayer, vodItem, 1, 10);
 
+    // A candidate that is seeking to a saved offset has data, so it is extended rather than
+    // abandoned on the first deadline; once the extensions are spent, the engine moves on.
     return new Promise((resolve) => {
         setTimeout(() => {
-            assert.equal(nextCandidateCalled, true);
-            resolve();
+            assert.equal(nextCandidateCalled, false, 'a seeking candidate is not abandoned mid-seek');
+            assert.ok(mockPlayer._watchdogExtensions >= 1);
+            mockPlayer._watchdogExtensions = 2;
+            PlaybackEngine.startWatchdog(mockPlayer, vodItem, 1, 10);
+            setTimeout(() => {
+                assert.equal(nextCandidateCalled, true);
+                resolve();
+            }, 30);
         }, 30);
     });
 });
@@ -2284,4 +2292,59 @@ test('a candidate that produced nothing is abandoned on the first deadline', asy
     Engine.startWatchdog(player, player.currentItem, 1, 10);
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(nextCalls, 1);
+});
+
+test('a catalog cache written by another build version is ignored once', async () => {
+    const env = createBrowserEnv({
+        indexedDB: {
+            open() {
+                const req = {};
+                setTimeout(() => {
+                    const storeData = new Map();
+                    const fakeDb = {
+                        objectStoreNames: { contains: () => true },
+                        transaction() {
+                            const tx = {
+                                oncomplete: null,
+                                onerror: null,
+                                objectStore() {
+                                    return {
+                                        put(val, k) {
+                                            storeData.set(k, val);
+                                            setTimeout(() => tx.oncomplete && tx.oncomplete(), 0);
+                                        },
+                                        get(k) {
+                                            const gReq = {};
+                                            setTimeout(() => {
+                                                gReq.result = storeData.get(k);
+                                                gReq.onsuccess && gReq.onsuccess();
+                                            }, 0);
+                                            return gReq;
+                                        }
+                                    };
+                                }
+                            };
+                            return tx;
+                        }
+                    };
+                    req.onsuccess && req.onsuccess({ target: { result: fakeDb } });
+                }, 0);
+                return req;
+            }
+        }
+    });
+    loadScript(env, 'IPTVPlayer/js/core/storage.js');
+    const { CatalogCache } = env.window.IPTV;
+    const conn = { type: 'm3u', url: 'http://tv.test/list.m3u' };
+
+    await CatalogCache.set(conn, {
+        liveChannels: [{ id: 'c1', name: 'One', url: 'http://s/1.ts' }],
+        movies: [],
+        series: [],
+        categories: { live: [], movies: [], series: [] }
+    });
+    assert.ok(await CatalogCache.get(conn), 'a record from this build is used');
+
+    CatalogCache.VERSION = CatalogCache.VERSION + 1;
+    assert.equal(await CatalogCache.get(conn), null, 'a record from an older build is ignored');
 });

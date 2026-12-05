@@ -22,11 +22,13 @@ window.IPTV.Platform = {
     isWebOS() {
         // The bundled webOSTV.js library loads on every platform and defines window.webOS,
         // so the global alone proves nothing: it made the Windows build take the TV code paths.
-        // Require a webOS TV user agent, or a runtime global only a real webOS TV provides.
+        // Exclude the desktop build explicitly, then answer exactly as 1.0.0 did on a TV (any of
+        // the webOS globals) plus the webOS user agent. A real TV must never be detected as less
+        // than it was before, or it loses its buffer profile and its poster queue.
         if (this.isDesktop() || this.isTizen()) return false;
         const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
         if (/Web0S|webOS[.]TV|NetCast|LG Browser/i.test(ua)) return true;
-        return !!(window.PalmSystem || window.webOSSystem);
+        return !!(window.webOS || window.PalmSystem || window.webOSSystem);
     },
 
     isTizen() {

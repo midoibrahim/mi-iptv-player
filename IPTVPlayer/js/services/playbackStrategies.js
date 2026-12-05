@@ -164,12 +164,14 @@ window.IPTV = window.IPTV || {};
                     if (player._loadSessionId !== currentSessionId) return;
                     // Quality setting: cap the top rendition when the user picked a resolution.
                     if (profile.maxLevelHeight && Array.isArray(hls.levels) && hls.levels.length > 1) {
-                        let cap = 0;
+                        // -1 means every rendition is taller than the cap: leave the choice alone
+                        // rather than pinning playback to whichever level happens to be first.
+                        let cap = -1;
                         for (let i = 0; i < hls.levels.length; i++) {
                             const h = hls.levels[i] && hls.levels[i].height;
                             if (!h || h <= profile.maxLevelHeight) cap = i;
                         }
-                        try { hls.autoLevelCapping = cap; } catch (e) {}
+                        if (cap >= 0) { try { hls.autoLevelCapping = cap; } catch (e) {} }
                     }
                     player._markCandidateSuccess(rawCandidateUrl);
                     const p = player.video.play();

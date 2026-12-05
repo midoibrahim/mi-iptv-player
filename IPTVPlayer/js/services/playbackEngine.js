@@ -397,10 +397,13 @@ window.IPTV.PlaybackEngine = {
             if (!hasVideoData) {
                 // A candidate that is still fetching (metadata or the first bytes) is slow, not
                 // dead. It used to be abandoned mid-load and retried from scratch, which is why a
-                // slow provider took forever and then failed. Give it one more window.
-                if (!this._isLiveItem(player) && this._candidateIsFetching(player) && !player._watchdogExtended) {
+                // slow provider took forever and then failed. Keep extending while data arrives.
+                const MAX_EXTENSIONS = 2;
+                const extensions = player._watchdogExtensions || 0;
+                if (this._candidateIsFetching(player) && extensions < MAX_EXTENSIONS) {
+                    player._watchdogExtensions = extensions + 1;
                     player._watchdogExtended = true;
-                    console.warn('[PlaybackEngine] Candidate is still loading; extending its start deadline once');
+                    console.warn('[PlaybackEngine] Candidate is still loading; extending its start deadline (' + (extensions + 1) + '/' + MAX_EXTENSIONS + ')');
                     this.startWatchdog(player, item, sessionId, timeoutMs);
                     return;
                 }
@@ -523,8 +526,11 @@ window.IPTV.PlaybackEngine = {
             player._liveReloads = 0;
         }
         player._watchdogExtended = false;
+        player._watchdogExtensions = 0;
 
-        this.startWatchdog(player, item, currentSessionId, isLive ? 7000 : 12000);
+        // A slow line or a slow panel can take a long time to deliver the first frame. Wait for
+        // it, and keep waiting while bytes are still arriving, instead of giving up early.
+        this.startWatchdog(player, item, currentSessionId, isLive ? 15000 : 45000);
         const profile = this.getEngineProfile();
 
         const armStallMonitor = (engineName) => {

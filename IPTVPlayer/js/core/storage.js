@@ -333,6 +333,10 @@ window.IPTV.CatalogCache = {
     DB_NAME: 'mi_iptv_catalog_db',
     STORE_NAME: 'catalogs',
     TTL_MS: 30 * 60 * 1000,
+    // Bumped when a build is known to have written a bad catalog. A record from another version
+    // is ignored once, so upgrading is never stuck with what the previous build stored: 1.1.0
+    // could cache an empty Movies and Series list, and a cache hit hid it for the whole TTL.
+    VERSION: 2,
     _dbPromise: null,
 
     isFresh(cached) {
@@ -380,6 +384,10 @@ window.IPTV.CatalogCache = {
                 const req = store.get(key);
                 req.onsuccess = () => {
                     const result = req.result || null;
+                    if (result && result.version !== this.VERSION) {
+                        resolve(null);
+                        return;
+                    }
                     if (result && Array.isArray(result.liveChannels)) {
                         for (let i = 0; i < result.liveChannels.length; i++) {
                             const ch = result.liveChannels[i];
@@ -447,6 +455,7 @@ window.IPTV.CatalogCache = {
                 }));
 
                 store.put({
+                    version: this.VERSION,
                     timestamp: Date.now(),
                     userInfo: data.userInfo || null,
                     categories: data.categories || { live: [], movies: [], series: [] },

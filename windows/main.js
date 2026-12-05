@@ -46,7 +46,7 @@ function startCompanionServer() {
 
     companionServer.listen(PORT, '0.0.0.0', () => {
         const ip = handler.getLanIp();
-        console.log(`[CompanionServer] Running at http://${ip}:${PORT}/setup.html`);
+        console.log(`[CompanionServer] Running at http://${ip}:${PORT}/setup.html?t=${handler.getSetupToken()}`);
     });
 }
 

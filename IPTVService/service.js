@@ -135,7 +135,7 @@ service.register('start', function (message) {
             subscribed: !!message.isSubscription,
             ip: ip,
             port: PORT,
-            setupUrl: 'http://' + ip + ':' + PORT + '/setup.html'
+            setupUrl: 'http://' + ip + ':' + PORT + '/setup.html?t=' + companionHandler.getSetupToken()
         });
     });
 }, function () {

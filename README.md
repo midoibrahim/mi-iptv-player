@@ -6,11 +6,41 @@ Supports **Xtream Codes API** and **M3U / M3U8 playlists**, Live TV with side-dr
 
 ---
 
+## What changed in 1.1.0
+
+Fixes from a full code review of 1.0.0. Tests went from 39 to 43.
+
+- **Windows no longer runs the TV code paths.** The bundled `webOSTV.js` defines `window.webOS` on every platform, so the Windows build was detected as webOS and used TV buffer sizes, the TV poster queue and a Luna call that cannot work. Detection now uses the webOS TV user agent or a webOS-only runtime global.
+- **Requests have deadlines.** No Xtream or M3U request had a timeout, so a provider that accepted the connection and then stalled left "Connecting..." on screen until the app was restarted. Every request now fails after 20s (45s for a playlist download).
+- **`F` is one key, one action.** On Windows it toggled full screen and a favorite on the same press. It is full screen on desktop, favorite on a TV.
+- **The desktop window no longer stretches.** Width and height were scaled separately, so a 1920x1200 window stretched the interface about 11% vertically. It now scales uniformly and letterboxes.
+- **Quality and Buffer in Settings work.** The engine reads both on every load: Buffer scales the HLS/mpegts buffer sizes, Quality caps the HLS rendition height (480p / 720p / 1080p).
+- **Row view no longer hides the catalog.** It rendered the first 15 categories with 24 items each and said nothing about the rest. Each long row now ends with a "+N more" card that opens that category in grid view, and a trailing button appends the remaining categories.
+- **Every movie and series keeps its plot.** Only the first 15 of each kept their description.
+- **Episode cards show watch progress**, not just the Continue Watching row.
+- **Next-episode labels use the episode number**, not the list index, so they are right when a season is not numbered 1 to N.
+- **Samsung AVPlay failures recover.** A failed AVPlay attempt stopped playback with a toast. It now retries the software pipeline once, and containers the browser engine cannot decode (MKV, AVI, HEVC/AC-3 by name) go to the hardware decoder first instead of after every software candidate times out.
+- **The setup server on port 8089 needs a token.** Any device on the Wi-Fi could post a provider to the TV or use the server as an open proxy. The QR setup link now carries a random token; requests from other devices without it are refused, and the app on the device itself is trusted.
+- **The static file check compares relative paths**, so a sibling folder whose name starts the same way can no longer be served.
+- **TLS is verified by default** on the stream proxy, with a single retry without verification when a provider's certificate is broken.
+- **Provider text is escaped** on the downloads screen instead of being inserted as HTML.
+- **ffmpeg is detected up front.** When it is missing, Universal TV Compatibility is disabled and labelled, instead of failing after a finished download.
+- **Favorites are per profile.** One global key meant favorites added in one profile showed in every profile. They now follow the connection, and the old list is moved into the active profile once.
+- **README and AGENTS.md corrected** to match the tree and the test count.
+
+### Security notes
+
+- The setup token protects the companion server from other devices on the network. It is not a substitute for a trusted network.
+- Provider credentials are still stored in the app's `localStorage` as plain text. On a TV that storage is sandboxed to the app, and on Windows it sits in the Electron user profile, but anyone who can read that profile can read the password. Encrypting it needs the startup path to become asynchronous; that is not in this release.
+- The desktop build runs with web security off so provider streams work. That makes escaping provider text (done in 1.1.0) load-bearing.
+
+---
+
 ## Supported Platforms
 
 | Platform | Target OS / Runtime | Output Package | Guide |
 |---|---|---|---|
-| **LG Smart TVs** | webOS 3.0 – 25+ (Chromium 38 – 108+) | `dist/com.miiptv.player_1.0.0_all.ipk` | [LG webOS Guide](docs/WEBOS.md) |
+| **LG Smart TVs** | webOS 3.0 – 25+ (Chromium 38 – 108+) | `dist/com.miiptv.player_1.1.0_all.ipk` | [LG webOS Guide](docs/WEBOS.md) |
 | **Samsung Smart TVs** | Tizen 2.4 – 8.0+ (Firmware v1510+) | `dist/MIIPTVPlayer.wgt` & USB `userwidget/` | [Samsung Tizen Guide](docs/TIZEN.md) |
 | **Windows Desktop** | Windows 10 & 11 x64 (Electron) | `dist/windows/MI IPTV Player-win32-x64/` | [Windows Desktop Guide](docs/WINDOWS.md) |
 
@@ -59,7 +89,7 @@ Supports **Xtream Codes API** and **M3U / M3U8 playlists**, Live TV with side-dr
 - **Python**: v3.10 or later *(optional, for local `server.py` and Graphify knowledge graph)*
 
 ### One-Click Setup Script
-Run the automated setup script to install all Python dependencies from `requirements.txt`, install Node.js modules across all platform workspaces (`webos-build` and `windows`), and run the 16 characterization tests:
+Run the automated setup script to install all Python dependencies from `requirements.txt`, install Node.js modules across all platform workspaces (`webos-build` and `windows`), and run the 43 characterization tests:
 
 ```cmd
 install-dependencies.bat
@@ -124,7 +154,6 @@ start "" "dist\windows\MI IPTV Player-win32-x64\MI IPTV Player.exe"
 │   ├── appinfo.json             # LG webOS application manifest
 │   ├── index.html               # Main application DOM & screen layouts
 │   ├── setup.html               # Mobile companion setup web page
-│   ├── server.py                # Standalone Python HTTP test server
 │   ├── icon.png / largeicon.png # Application icons
 │   ├── css/                     # Modular 10-foot stylesheets
 │   │   ├── theme.css            # Central design tokens & theme definitions
@@ -135,13 +164,12 @@ start "" "dist\windows\MI IPTV Player-win32-x64\MI IPTV Player.exe"
 │   │   ├── series.css           # Series detail view & episode lists
 │   │   ├── player.css           # Video player OSD, channel banner & HUD
 │   │   └── downloads.css        # Desktop download manager UI
-│   ├── js/
+│   └── js/
 │   │   ├── app.js               # Application coordinator & routing
 │   │   ├── core/                # SpatialNav, KeyHandler, BackStack, Storage, Theme, Platform
 │   │   ├── services/            # PlaybackEngine, PlayerService, StreamResolver, Xtream, M3U
 │   │   ├── components/          # Card, BrowseView, ChannelDrawer, PlayerOsd, DownloadManager
 │   │   └── views/               # HomeView, SeriesDetailView, SearchView, SettingsView, LoginView
-│   └── fonts/lineicons/         # Vector icon font assets
 │
 ├── IPTVService/                 # LG webOS Node.js Companion Background Service
 │   ├── service.js               # HTTP setup server on port 8089 & Luna bus handler
@@ -168,10 +196,10 @@ start "" "dist\windows\MI IPTV Player-win32-x64\MI IPTV Player.exe"
 │   └── screenshots/             # Application UI screenshots
 │
 ├── tests/                       # Automated Characterization & Unit Test Suite
-│   └── characterization.test.js # 16 node:test platform & service assertions
+│   └── characterization.test.js # 43 node:test platform & service assertions
 │
 ├── dist/                        # Built Distribution Artifacts
-│   ├── com.miiptv.player_1.0.0_all.ipk            # LG webOS TV package
+│   ├── com.miiptv.player_1.1.0_all.ipk            # LG webOS TV package
 │   ├── MIIPTVPlayer.wgt                           # Samsung Tizen LAN package
 │   ├── tizen-usb/userwidget/MIIPTVPlayer.wgt      # Samsung Tizen USB flash drive package
 │   └── windows/MI IPTV Player-win32-x64/          # Windows Desktop portable application
@@ -192,7 +220,7 @@ start "" "dist\windows\MI IPTV Player-win32-x64\MI IPTV Player.exe"
 
 ## Running Characterization Tests
 
-To run the built-in 16-test characterization suite covering all parsers, stream resolver strategies, watch progress, and platform adapters:
+To run the built-in 43-test characterization suite covering all parsers, stream resolver strategies, watch progress, platform adapters, the companion server, and the downloader:
 
 ```bash
 node --test tests/characterization.test.js

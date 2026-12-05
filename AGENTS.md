@@ -31,7 +31,7 @@ Before performing broad text searches or reading unfamiliar modules:
   - **Services (`IPTVPlayer/js/services/`)**: `playerService.js` (facade), `playbackEngine.js` (Hls.js / mpegts.js / native `<video>` lifecycle & watchdogs), `streamResolver.js` (candidate URL priority & local-first offline resolution), `watchProgressTracker.js`, `downloadStore.js`, `xtreamService.js`, `m3uParser.js`, `tvServer.js`.
   - **Components (`IPTVPlayer/js/components/`)**: `playerOsd.js`, `channelDrawer.js`, `downloadManager.js`, `card.js`.
   - **Views (`IPTVPlayer/js/views/`)**: `homeView.js`, `browseView.js`, `seriesDetailView.js`, `searchView.js`, `loginView.js`, `settingsView.js`.
-  - **Companion Server & Offline Engine**: `IPTVService/companionCore.js` (strict ES5 for LG webOS 3.x Node 0.12 compatibility, mirrored to `windows/companionCore.js`), `windows/downloader.js`, and `windows/downloadUtils.js`.
+  - **Companion Server & Offline Engine**: `IPTVService/companionCore.js` (strict ES5 for LG webOS 3.x Node 0.12 compatibility; `windows/build.js` copies it to `windows/companionCore.js` only while packaging, then removes it), `windows/downloader.js`, and `windows/downloadUtils.js`.
 - **Verification Suite**:
   - Run `node --test tests/characterization.test.js` after any code change to ensure all 16 characterization tests pass.
   - If modifying `IPTVPlayer/` or `IPTVService/`, verify legacy ES5 transpilation (`cd webos-build && node build.mjs`) and/or Windows packaging (`node windows/build.js`).

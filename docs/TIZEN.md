@@ -72,23 +72,22 @@ Run the automated Tizen build script:
 package-tizen.bat
 ```
 
-This creates **two output packages** in `dist/`:
+This creates two copies of the package in `dist/` (neither is signed; see [docs/SIGNING.md](SIGNING.md)):
 1. **`dist/MIIPTVPlayer.wgt`** (~441 KB) — for LAN / SDB installation.
-2. **`dist/tizen-usb/userwidget/MIIPTVPlayer.wgt`** — for USB flash drive installation.
+2. **`dist/tizen-usb/userwidget/MIIPTVPlayer.wgt`** — a staging copy only; a `.wgt` cannot be installed from USB (see Method 1).
 
 ---
 
 ## 6. Installation Methods
 
-### Method 1: USB Flash Drive (Easiest — No PC Tools Needed)
-1. Format a USB flash drive as **FAT32**.
-2. Copy the `userwidget` folder from `dist/tizen-usb/userwidget` to the **root** of the USB drive:
-   ```text
-   E:\userwidget\MIIPTVPlayer.wgt
-   ```
-3. Plug the USB flash drive into your Samsung TV's USB port.
-4. The TV will display a notification saying **"Installing user widget"** and add **MI IPTV Player** to your Smart Hub / Apps bar.
-5. Once installed, you can unplug the USB drive.
+### Method 1: USB Flash Drive (does not work with a .wgt)
+Samsung's own installation FAQ is explicit: a `.wgt` cannot be installed on a TV from a USB stick. USB
+installation needs a `.tmg` package plus its matching `.license` file, both produced by the USB Demo
+Packaging Tool in the Samsung Seller Portal, and those demo licences expire.
+
+So `dist/tizen-usb/userwidget` is a staging folder only: putting a `.wgt` on a stick, in `userwidget`
+or anywhere else, does nothing on the TV. Use Method 2 (developer mode over the network) instead, and
+see [docs/SIGNING.md](SIGNING.md) for the certificate the TV requires.
 
 ---
 

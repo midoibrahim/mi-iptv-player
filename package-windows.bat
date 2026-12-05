@@ -32,7 +32,7 @@ echo ========================================================
 echo.
 echo Output artifacts:
 echo   1. Unpacked Folder : dist\windows\MI IPTV Player-win32-x64\
-echo   2. Portable ZIP    : dist\MI-IPTV-Player-v1.1.2-windows-x64.zip
+echo   2. Portable ZIP    : dist\MI-IPTV-Player-v^<version^>-windows-x64.zip   (version comes from package.json)
 echo.
 echo To run the player locally:
 echo   start "" "dist\windows\MI IPTV Player-win32-x64\MI IPTV Player.exe"

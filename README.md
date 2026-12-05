@@ -159,16 +159,20 @@ package-webos.bat
 install-webos.bat <TV_IP_ADDRESS>
 ```
 
-### 2. Samsung Tizen TV (`.wgt` & USB)
-Detailed instructions: [docs/TIZEN.md](docs/TIZEN.md)
+### 2. Samsung Tizen TV (`.wgt`)
+Detailed instructions: [docs/TIZEN.md](docs/TIZEN.md) · certificate and signing: [docs/SIGNING.md](docs/SIGNING.md)
 ```cmd
-# Build both LAN and USB packages
+# Build the wgt (unsigned)
 package-tizen.bat
 
-# Option A: Copy dist/tizen-usb/userwidget to a FAT32 USB drive and plug into TV
-# Option B: Install onto your Samsung TV over LAN
+# Sign it with your Samsung certificate, then install and launch on the TV
+sign-tizen.bat <profile name> <TV_IP_ADDRESS>
+
+# Or install a package that is already signed
 install-tizen.bat <TV_IP_ADDRESS>
 ```
+A `.wgt` cannot be installed from a USB stick; Samsung only allows that with a `.tmg` package and
+licence from the Seller Portal.
 
 ### 3. Windows Desktop (`.exe`)
 Detailed instructions: [docs/WINDOWS.md](docs/WINDOWS.md)

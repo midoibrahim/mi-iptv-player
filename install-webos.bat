@@ -6,14 +6,16 @@ echo   MI IPTV Player - LG webOS TV Installer Utility
 echo ========================================================
 echo.
 
-set "IPK_PATH=%~dp0dist\com.miiptv.player_1.0.0_all.ipk"
+set "IPK_PATH="
+rem Newest ipk in dist, whatever version it is
+for /f "delims=" %%i in ('dir /b /o-d "%~dp0dist\com.miiptv.player_*_all.ipk" 2^>nul') do if not defined IPK_PATH set "IPK_PATH=%~dp0dist\%%i"
 set "APP_ID=com.miiptv.player"
 set "DEVICE=%~1"
 if "%DEVICE%"=="" set "DEVICE=lgtv"
 
-if not exist "%IPK_PATH%" (
-    echo [ERROR] IPK file not found at: "%IPK_PATH%"
-    echo Run package-webos.bat first to build the IPK.
+if not defined IPK_PATH (
+    echo [ERROR] No .ipk found in dist.
+    echo Run package-webos.bat first to build one.
     exit /b 1
 )
 

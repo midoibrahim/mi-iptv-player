@@ -18,15 +18,14 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo.
-echo [2/2] SUCCESS! Both LAN and USB Tizen packages created:
-echo   1. LAN / SDB Package : dist\MIIPTVPlayer.wgt
-echo   2. USB Flash Package : dist\tizen-usb\userwidget\MIIPTVPlayer.wgt
+echo [2/2] SUCCESS! Tizen package created (unsigned):
+echo   dist\MIIPTVPlayer.wgt
+echo   dist\tizen-usb\userwidget\MIIPTVPlayer.wgt   (staging copy only)
 echo.
-echo Deployment Option A - Install over LAN (Developer Mode):
-echo   install-tizen.bat ^<TV_IP_ADDRESS^>
+echo A Samsung TV will not install this as it is: it has to be signed with
+echo your own certificate. Sign, install and launch in one step:
+echo   sign-tizen.bat ^<profile name^> ^<TV_IP_ADDRESS^>
 echo.
-echo Deployment Option B - Install via USB Flash Drive:
-echo   Copy the folder "dist\tizen-usb\userwidget" to the root of a FAT32 USB drive
-echo   and plug it into your Samsung Smart TV.
+echo A .wgt cannot be installed from a USB stick; see docs\SIGNING.md.
 echo.
 

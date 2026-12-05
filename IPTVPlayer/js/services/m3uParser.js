@@ -7,13 +7,8 @@ window.IPTV = window.IPTV || {};
 window.IPTV.M3UParser = {
     async load(url, onProgress) {
         if (onProgress) onProgress('Downloading M3U playlist...');
-        // Same hard deadline as the Xtream loader: a stalled playlist host must not hang the app.
-        const fetcher = (window.IPTV.XtreamService && typeof window.IPTV.XtreamService.fetchWithTimeout === 'function')
-            ? window.IPTV.XtreamService.fetchWithTimeout(url, 45000)
-            : fetch(url);
-        const resp = await fetcher;
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const text = await resp.text();
+        // Same shared client as the Xtream loader: a stalled playlist host must not hang the app.
+        const text = await window.IPTV.Http.fetchText(url, window.IPTV.Http.PLAYLIST_TIMEOUT_MS);
 
         if (!text || !text.includes('#EXTM3U')) {
             throw new Error('Invalid playlist format (Missing #EXTM3U tag)');
@@ -35,7 +30,7 @@ window.IPTV.M3UParser = {
 
         while (pos < len) {
             if (lineNum > 0 && (lineNum & 16383) === 0) {
-                await new Promise(r => setTimeout(r, 0));
+                await window.IPTV.Http.yieldToMain();
             }
             const nextNl = text.indexOf('\n', pos);
             const rawLine = nextNl === -1 ? text.slice(pos) : text.slice(pos, nextNl);

@@ -351,18 +351,42 @@ window.IPTV.SpatialNav = {
         }
         if (idx > 0) return this.focusElement(items[idx - 1]);
 
-        const sec = horizRail.closest('.section');
+        const target = this._sidebarOrNavTarget(horizRail.closest('.section'), activeRoot, current, false);
+        return target ? this.focusElement(target) : true;
+    },
+
+    /**
+     * The category item a left press should land on: the section's last focused category when it
+     * is still on screen, otherwise the active one. Null when the section has no sidebar.
+     */
+    _sidebarCategoryTarget(sec, activeRoot, preferLastCategory) {
         const sidebar = sec && sec.querySelector('.category-sidebar');
-        if (sidebar) {
-            const activeCat = sidebar.querySelector('.category-item.active') || sidebar.querySelector('.category-item');
-            if (activeCat && this.isFocusable(activeCat, activeRoot)) return this.focusElement(activeCat);
-        }
+        if (!sidebar) return null;
+        const useLast = preferLastCategory && sec._lastFocusedCategory &&
+            document.contains(sec._lastFocusedCategory) && this.isFocusable(sec._lastFocusedCategory, activeRoot);
+        const targetCat = useLast
+            ? sec._lastFocusedCategory
+            : (sidebar.querySelector('.category-item.active') || sidebar.querySelector('.category-item'));
+        return (targetCat && this.isFocusable(targetCat, activeRoot)) ? targetCat : null;
+    },
+
+    /**
+     * The side nav item to fall back to, or null when the nav is not in the active root or the
+     * focus is already inside it.
+     */
+    _activeNavItem(activeRoot, current) {
         const nav = this._sideNavEl || (this._sideNavEl = document.getElementById('side-nav'));
-        if (nav && activeRoot.contains(nav)) {
-            const activeNav = nav.querySelector('.nav-item.active') || nav.querySelector('.nav-item');
-            if (activeNav && this.isFocusable(activeNav, activeRoot)) return this.focusElement(activeNav);
-        }
-        return true;
+        if (!nav || (current && nav.contains(current)) || !activeRoot.contains(nav)) return null;
+        const activeNav = nav.querySelector('.nav-item.active') || nav.querySelector('.nav-item');
+        return (activeNav && this.isFocusable(activeNav, activeRoot)) ? activeNav : null;
+    },
+
+    /**
+     * Left at the start of a row: the category sidebar first, then the side nav.
+     */
+    _sidebarOrNavTarget(sec, activeRoot, current, preferLastCategory) {
+        return this._sidebarCategoryTarget(sec, activeRoot, preferLastCategory) ||
+            this._activeNavItem(activeRoot, current);
     },
 
     // ---- Zone 5: O(1) Grid Fast Path (.browse-content.grid-view) ----
@@ -379,20 +403,8 @@ window.IPTV.SpatialNav = {
             if (prev && prev.classList.contains('card') && Math.abs(prev.offsetTop - curTop) <= 12) {
                 return this.focusElement(prev);
             }
-            const sec = gridView.closest('.section');
-            const sidebar = sec && sec.querySelector('.category-sidebar');
-            if (sidebar) {
-                const targetCat = (sec._lastFocusedCategory && document.contains(sec._lastFocusedCategory) && this.isFocusable(sec._lastFocusedCategory, activeRoot))
-                    ? sec._lastFocusedCategory
-                    : (sidebar.querySelector('.category-item.active') || sidebar.querySelector('.category-item'));
-                if (targetCat && this.isFocusable(targetCat, activeRoot)) return this.focusElement(targetCat);
-            }
-            const nav = this._sideNavEl || (this._sideNavEl = document.getElementById('side-nav'));
-            if (nav && activeRoot.contains(nav)) {
-                const activeNav = nav.querySelector('.nav-item.active') || nav.querySelector('.nav-item');
-                if (activeNav && this.isFocusable(activeNav, activeRoot)) return this.focusElement(activeNav);
-            }
-            return true;
+            const target = this._sidebarOrNavTarget(gridView.closest('.section'), activeRoot, current, true);
+            return target ? this.focusElement(target) : true;
         }
 
         if (dir === 'right') {
@@ -495,19 +507,12 @@ window.IPTV.SpatialNav = {
 
         if (!bestCandidate && dir === 'left') {
             if (inBrowseMain) {
-                const sec = inBrowseMain.closest('.section');
-                const sidebar = sec && sec.querySelector('.category-sidebar');
-                if (sidebar) {
-                    const targetCat = (sec._lastFocusedCategory && document.contains(sec._lastFocusedCategory) && this.isFocusable(sec._lastFocusedCategory, activeRoot))
-                        ? sec._lastFocusedCategory
-                        : (sidebar.querySelector('.category-item.active') || sidebar.querySelector('.category-item'));
-                    if (targetCat && this.isFocusable(targetCat, activeRoot)) return this.focusElement(targetCat);
-                }
+                const catTarget = this._sidebarCategoryTarget(inBrowseMain.closest('.section'), activeRoot, true);
+                if (catTarget) bestCandidate = catTarget;
             }
-            const nav = this._sideNavEl || (this._sideNavEl = document.getElementById('side-nav'));
-            if (nav && !nav.contains(current) && activeRoot.contains(nav)) {
-                const activeNav = nav.querySelector('.nav-item.active') || nav.querySelector('.nav-item');
-                if (activeNav && this.isFocusable(activeNav, activeRoot)) bestCandidate = activeNav;
+            if (!bestCandidate) {
+                const navTarget = this._activeNavItem(activeRoot, current);
+                if (navTarget) bestCandidate = navTarget;
             }
         }
 

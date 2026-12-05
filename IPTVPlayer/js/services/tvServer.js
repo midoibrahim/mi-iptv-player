@@ -78,39 +78,57 @@ window.IPTV.TvServer = {
     },
 
     /**
+     * Candidate LAN origins for the companion server, in probe order.
+     */
+    _candidateBases() {
+        const bases = [];
+        const loc = window.location || {};
+        if (loc.protocol && loc.protocol.startsWith('http') && loc.origin && loc.origin !== 'null') {
+            bases.push(loc.origin);
+        }
+        bases.push('http://127.0.0.1:8089');
+        bases.push('http://localhost:8089');
+        return bases;
+    },
+
+    /**
+     * Base for relative calls: '' when the app itself is served over HTTP (the service serves the
+     * app too), the loopback origin otherwise. One definition, because three callers need it.
+     */
+    _fallbackBase() {
+        const loc = window.location || {};
+        const servedFromHttp = !!(loc.protocol && loc.protocol.startsWith('http') && loc.host);
+        return servedFromHttp ? '' : 'http://127.0.0.1:8089';
+    },
+
+    /**
+     * GET <base>/api/info with a short probe deadline. Resolves with the parsed body (possibly
+     * empty when it is not JSON), or null when the base does not answer.
+     */
+    async _fetchInfo(base) {
+        const res = await window.IPTV.Http.fetchWithTimeout(`${base}/api/info`, 1200);
+        if (!res || !res.ok) return null;
+        try {
+            return await res.json();
+        } catch (e) {
+            return {};
+        }
+    },
+
+    /**
      * Probes local companion HTTP server candidates and caches the active base URL + info.
      */
     async resolveApiBase() {
         if (this._apiBase) return this._apiBase;
 
-        const candidates = [];
-        if (window.location && window.location.protocol && window.location.protocol.startsWith('http') &&
-            window.location.origin && window.location.origin !== 'null') {
-            candidates.push(window.location.origin);
-        }
-        candidates.push('http://127.0.0.1:8089');
-        candidates.push('http://localhost:8089');
-
+        const candidates = this._candidateBases();
         for (let i = 0; i < candidates.length; i++) {
             const base = candidates[i];
             try {
-                let signal;
-                let timeoutId;
-                if (typeof AbortController !== 'undefined') {
-                    const controller = new AbortController();
-                    signal = controller.signal;
-                    timeoutId = setTimeout(() => controller.abort(), 1200);
-                }
-                const res = await fetch(`${base}/api/info`, signal ? { signal } : undefined);
-                if (timeoutId) clearTimeout(timeoutId);
-                if (res && res.ok) {
+                const data = await this._fetchInfo(base);
+                if (data) {
                     this._apiBase = base;
-                    try {
-                        const data = await res.json();
-                        if (data && data.setupUrl) {
-                            this.info = data;
-                        }
-                    } catch (e) {}
+                    if (data.setupUrl) this.info = data;
                     return base;
                 }
             } catch (e) {}
@@ -144,22 +162,18 @@ window.IPTV.TvServer = {
 
         if (apiBase) {
             try {
-                const res = await fetch(`${apiBase}/api/info`);
-                if (res && res.ok) {
-                    const data = await res.json();
-                    if (data && data.setupUrl) {
-                        this.info = data;
-                        return { setupUrl: data.setupUrl, apiBase };
-                    }
+                const data = await this._fetchInfo(apiBase);
+                if (data && data.setupUrl) {
+                    this.info = data;
+                    return { setupUrl: data.setupUrl, apiBase };
                 }
             } catch (e) {
                 console.warn('API info fetch error:', e);
             }
         }
 
-        const fallbackUrl = (window.location && window.location.protocol && window.location.protocol.startsWith('http') && window.location.host)
-            ? `${window.location.origin}/setup.html`
-            : 'http://127.0.0.1:8089/setup.html';
+        const fallbackBase = this._fallbackBase();
+        const fallbackUrl = `${fallbackBase || window.location.origin}/setup.html`;
 
         return { setupUrl: fallbackUrl, apiBase };
     },
@@ -168,8 +182,7 @@ window.IPTV.TvServer = {
      * Polls the companion server for credentials submitted from the phone web UI.
      */
     async pollCredentials() {
-        const apiBase = (await this.resolveApiBase()) ||
-            ((window.location && window.location.protocol && window.location.protocol.startsWith('http')) ? '' : 'http://127.0.0.1:8089');
+        const apiBase = (await this.resolveApiBase()) || this._fallbackBase();
         const res = await fetch(`${apiBase}/api/credentials`);
         if (!res || !res.ok) return null;
         const data = await res.json();

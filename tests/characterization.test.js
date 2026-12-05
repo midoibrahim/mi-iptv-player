@@ -70,6 +70,7 @@ function loadScript(sandbox, relPath) {
 
 test('M3UParser.parseExtinf extracts title, groupTitle, and tvgLogo', () => {
     const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/m3uParser.js');
     const { M3UParser } = env.window.IPTV;
 
@@ -99,6 +100,7 @@ test('M3UParser.load classifies live, movies, and series and builds categories',
             text: async () => sampleM3U
         })
     });
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/m3uParser.js');
 
     const data = await env.window.IPTV.M3UParser.load('http://example.com/list.m3u');
@@ -148,6 +150,7 @@ test('XtreamService.buildCatMap and loadAll generate expected stream URLs', asyn
             json: async () => mockResponses[url] || []
         })
     });
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/xtreamService.js');
 
     const conn = { type: 'xtream', server: 'http://xtream.test:8080/', user: 'alice', pass: 'secret' };
@@ -179,8 +182,11 @@ test('PlayerService._getCandidateStrategy & _buildCandidateUrls preserve priorit
     });
     loadScript(env, 'IPTVPlayer/js/core/storage.js');
     loadScript(env, 'IPTVPlayer/js/core/catalogStore.js');
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/tvServer.js');
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/streamResolver.js');
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/playerService.js');
 
     const { PlayerService, StreamResolver, Storage, CatalogStore } = env.window.IPTV;
@@ -298,6 +304,7 @@ test('TvServer.getSetupInfo and pollCredentials resolve LAN URL and credentials'
             throw new Error('Unexpected URL: ' + url);
         }
     });
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/tvServer.js');
 
     const { TvServer } = env.window.IPTV;
@@ -692,6 +699,7 @@ test('DownloadStore tracks active tasks, completed history, and pending episode 
     });
     loadScript(env, 'IPTVPlayer/js/core/platform.js');
     loadScript(env, 'IPTVPlayer/js/core/catalogStore.js');
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/xtreamService.js');
     loadScript(env, 'IPTVPlayer/js/services/downloadStore.js');
 
@@ -849,9 +857,11 @@ test('PlaybackEngine & StreamResolver handle desktop VOD proxy candidate and ini
         electronDesktop: { isFullScreen: () => false }
     });
     loadScript(env, 'IPTVPlayer/js/core/platform.js');
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/streamResolver.js');
     loadScript(env, 'IPTVPlayer/js/services/playbackStrategies.js');
     loadScript(env, 'IPTVPlayer/js/services/playbackEngine.js');
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/playerService.js');
 
     const { Platform, StreamResolver, PlaybackEngine, PlayerService } = env.window.IPTV;
@@ -1044,6 +1054,7 @@ test('KeyHandler opens Search and focuses editable input on Desktop Ctrl+F witho
 
 test('XtreamService.formatEpisodeTitle and buildEpisodePlayItem normalize titles and build seriesContext', () => {
     const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/xtreamService.js');
     const { XtreamService } = env.window.IPTV;
 
@@ -2108,6 +2119,7 @@ test('XtreamService keeps plot text past the first 15 movies and series', async 
             return { ok: true, status: 200, json: async () => body };
         }
     });
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
     loadScript(env, 'IPTVPlayer/js/services/xtreamService.js');
     const data = await env.window.IPTV.XtreamService.loadAll({ type: 'xtream', server: 'http://p.test', user: 'u', pass: 'p' });
     assert.equal(data.movies.length, 20);
@@ -2131,4 +2143,22 @@ test('TvServer only claims webOS where the platform adapter says so', () => {
     loadScript(tvEnv, 'IPTVPlayer/js/core/platform.js');
     loadScript(tvEnv, 'IPTVPlayer/js/services/tvServer.js');
     assert.equal(tvEnv.window.IPTV.TvServer.isWebOS(), true);
+});
+
+test('Http.fetchWithTimeout rejects a stalled request instead of hanging', async () => {
+    const env = createBrowserEnv({ fetch: () => new Promise(() => {}) });
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
+    const { Http } = env.window.IPTV;
+
+    await assert.rejects(Http.fetchWithTimeout('http://stalled.test/api.php', 20), /timed out/);
+    assert.ok(Http.PLAYLIST_TIMEOUT_MS > Http.REQUEST_TIMEOUT_MS);
+});
+
+test('M3UParser.load gives up on a stalled playlist host through the shared client', async () => {
+    const env = createBrowserEnv({ fetch: () => new Promise(() => {}) });
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
+    loadScript(env, 'IPTVPlayer/js/services/m3uParser.js');
+    env.window.IPTV.Http.PLAYLIST_TIMEOUT_MS = 20;
+
+    await assert.rejects(env.window.IPTV.M3UParser.load('http://stalled.test/list.m3u'), /timed out/);
 });

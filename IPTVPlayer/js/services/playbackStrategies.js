@@ -409,6 +409,11 @@ window.IPTV = window.IPTV || {};
         destroy() {}
     }, html5Transport);
 
+    // One accessor for the Tizen hardware player; every AVPlay method below guards on it.
+    function avplayApi() {
+        return (window.webapis && window.webapis.avplay) || null;
+    }
+
     const TizenAvPlayStrategy = {
         name: 'avplay',
 
@@ -439,17 +444,19 @@ window.IPTV = window.IPTV || {};
         },
 
         play(player) {
-            if (!window.webapis || !window.webapis.avplay) return;
+            const av = avplayApi();
+            if (!av) return;
             try {
-                window.webapis.avplay.play();
+                av.play();
                 player._avplayPaused = false;
             } catch (e) {}
         },
 
         pause(player) {
-            if (!window.webapis || !window.webapis.avplay) return;
+            const av = avplayApi();
+            if (!av) return;
             try {
-                window.webapis.avplay.pause();
+                av.pause();
                 player._avplayPaused = true;
             } catch (e) {}
             if (typeof player._recordWatchProgress === 'function') {
@@ -458,14 +465,15 @@ window.IPTV = window.IPTV || {};
         },
 
         seekTo(player, clamped, startPlaying) {
-            if (!window.webapis || !window.webapis.avplay) return;
+            const av = avplayApi();
+            if (!av) return;
             try {
-                window.webapis.avplay.seekTo(Math.floor(clamped * 1000), () => {
+                av.seekTo(Math.floor(clamped * 1000), () => {
                     player._avplayCurrentTime = clamped;
                     if (startPlaying) {
                         player._userPaused = false;
                         player._avplayPaused = false;
-                        try { window.webapis.avplay.play(); } catch (e) {}
+                        try { av.play(); } catch (e) {}
                         player._updatePlayPauseIcon(true);
                     }
                     player._updateProgress();
@@ -476,26 +484,28 @@ window.IPTV = window.IPTV || {};
         },
 
         suspend(player) {
-            if (!window.webapis || !window.webapis.avplay) return;
+            const av = avplayApi();
+            if (!av) return;
             try {
-                if (typeof window.webapis.avplay.suspend === 'function') {
-                    window.webapis.avplay.suspend();
-                } else if (typeof window.webapis.avplay.pause === 'function') {
-                    window.webapis.avplay.pause();
+                if (typeof av.suspend === 'function') {
+                    av.suspend();
+                } else if (typeof av.pause === 'function') {
+                    av.pause();
                 }
                 player._avplayPaused = true;
             } catch (e) {}
         },
 
         restore(player, shouldResume) {
-            if (!window.webapis || !window.webapis.avplay) return;
+            const av = avplayApi();
+            if (!av) return;
             try {
-                if (typeof window.webapis.avplay.restore === 'function') {
-                    window.webapis.avplay.restore();
+                if (typeof av.restore === 'function') {
+                    av.restore();
                 }
                 if (shouldResume) {
-                    if (typeof window.webapis.avplay.play === 'function') {
-                        window.webapis.avplay.play();
+                    if (typeof av.play === 'function') {
+                        av.play();
                     }
                     player._avplayPaused = false;
                     if (typeof player._updatePlayPauseIcon === 'function') {
@@ -508,7 +518,7 @@ window.IPTV = window.IPTV || {};
         load(engine, player, url, item, sessionId) {
             if (!player || !this.isAvailable()) return false;
             try {
-                const avplay = window.webapis.avplay;
+                const avplay = avplayApi();
                 let avObj = document.getElementById('av-player');
                 if (!avObj && player.playerScreen) {
                     avObj = document.createElement('object');
@@ -628,9 +638,10 @@ window.IPTV = window.IPTV || {};
             player._avplayPaused = false;
             player._avplayCurrentTime = 0;
             player._avplayDuration = 0;
-            if (window.webapis && window.webapis.avplay) {
-                try { window.webapis.avplay.stop(); } catch (e) {}
-                try { window.webapis.avplay.close(); } catch (e) {}
+            const av = avplayApi();
+            if (av) {
+                try { av.stop(); } catch (e) {}
+                try { av.close(); } catch (e) {}
             }
             if (typeof document !== 'undefined' && document.body && document.body.classList) {
                 document.body.classList.remove('avplay-active');

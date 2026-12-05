@@ -23,24 +23,36 @@ window.IPTV.SeriesDetailView = {
             });
         }
 
-        if (window.IPTV.DownloadManager && window.IPTV.DownloadManager.isDesktop) {
-            const header = this.screen ? this.screen.querySelector('.series-detail-header') : null;
-            if (header && !document.getElementById('series-download-all-btn')) {
-                const dlAllBtn = document.createElement('button');
-                dlAllBtn.id = 'series-download-all-btn';
-                dlAllBtn.className = 'btn-ghost';
-                dlAllBtn.tabIndex = 0;
-                dlAllBtn.title = 'Download All Episodes in this Series';
-                const dlIcon = window.IPTV.Icons ? window.IPTV.Icons.get('download') : '⬇';
-                dlAllBtn.innerHTML = '<span class="btn-icon">' + dlIcon + '</span> <span>Download Series</span>';
-                dlAllBtn.addEventListener('click', () => {
-                    if (this.currentSeries && this.seasonsData) {
-                        window.IPTV.DownloadManager.downloadEntireSeries(this.currentSeries, this.seasonsData);
-                    }
-                });
-                header.appendChild(dlAllBtn);
-            }
+        this._ensureDownloadAllButton();
+    },
+
+    /**
+     * Creates (once) and wires the "Download Series" button that desktop builds show in the
+     * header. The handler is assigned, not added, so init and every later update cannot both
+     * fire the download.
+     */
+    _ensureDownloadAllButton() {
+        if (!window.IPTV.DownloadManager || !window.IPTV.DownloadManager.isDesktop) return null;
+        const header = this.screen ? this.screen.querySelector('.series-detail-header') : null;
+        let dlAllBtn = document.getElementById('series-download-all-btn');
+        if (!dlAllBtn) {
+            if (!header) return null;
+            dlAllBtn = document.createElement('button');
+            dlAllBtn.id = 'series-download-all-btn';
+            dlAllBtn.className = 'btn-ghost';
+            dlAllBtn.tabIndex = 0;
+            dlAllBtn.title = 'Download All Episodes in this Series';
+            const dlIcon = window.IPTV.Icons ? window.IPTV.Icons.get('download') : '⬇';
+            dlAllBtn.innerHTML = '<span class="btn-icon">' + dlIcon + '</span> <span>Download Series</span>';
+            header.appendChild(dlAllBtn);
         }
+        dlAllBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (this.currentSeries && this.seasonsData) {
+                window.IPTV.DownloadManager.downloadEntireSeries(this.currentSeries, this.seasonsData);
+            }
+        };
+        return dlAllBtn;
     },
 
     updateFavoriteState() {
@@ -102,30 +114,11 @@ window.IPTV.SeriesDetailView = {
 
         document.getElementById('series-plot').textContent = seriesInfo.plot || 'No description available.';
 
-        // Series Download All button dynamic setup
-        if (window.IPTV.DownloadManager && window.IPTV.DownloadManager.isDesktop) {
-            const header = this.screen ? this.screen.querySelector('.series-detail-header') : null;
-            let dlAllBtn = document.getElementById('series-download-all-btn');
-            if (!dlAllBtn && header) {
-                dlAllBtn = document.createElement('button');
-                dlAllBtn.id = 'series-download-all-btn';
-                dlAllBtn.className = 'btn-ghost';
-                dlAllBtn.tabIndex = 0;
-                dlAllBtn.title = 'Download All Episodes in this Series';
-                const dlIcon = window.IPTV.Icons ? window.IPTV.Icons.get('download') : '⬇';
-                dlAllBtn.innerHTML = '<span class="btn-icon">' + dlIcon + '</span> <span>Download Series</span>';
-                header.appendChild(dlAllBtn);
-            }
-            if (dlAllBtn) {
-                dlAllBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    if (this.currentSeries && this.seasonsData) {
-                        window.IPTV.DownloadManager.downloadEntireSeries(this.currentSeries, this.seasonsData);
-                    }
-                };
-                const hasEpisodes = seasonsData && Object.keys(seasonsData).some(k => Array.isArray(seasonsData[k]) && seasonsData[k].length > 0);
-                dlAllBtn.style.display = hasEpisodes ? 'inline-flex' : 'none';
-            }
+        // Series Download All button: created on first open, after that only its visibility moves.
+        const dlAllBtn = this._ensureDownloadAllButton();
+        if (dlAllBtn) {
+            const hasEpisodes = seasonsData && Object.keys(seasonsData).some(k => Array.isArray(seasonsData[k]) && seasonsData[k].length > 0);
+            dlAllBtn.style.display = hasEpisodes ? 'inline-flex' : 'none';
         }
 
         // Seasons tabs

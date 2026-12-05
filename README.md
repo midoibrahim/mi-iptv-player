@@ -8,9 +8,10 @@ Supports **Xtream Codes API** and **M3U / M3U8 playlists**, Live TV with side-dr
 
 ## What changed in 1.1.1
 
-Fixes a regression from 1.1.0's request deadlines. Tests went from 46 to 50.
+Fixes a regression from 1.1.0's request deadlines. Tests went from 46 to 52.
 
 - **A slow provider no longer empties Movies and Series.** The 20s deadline added in 1.1.0 was applied to the whole-catalog lists (`get_live_streams`, `get_vod_streams`, `get_series`) and to `get_series_info`, which are the multi-megabyte responses, and a timeout was swallowed into an empty list. A panel that took longer than 20s to answer therefore lost Movies and Series, and the background refresh wrote that empty list into the catalog cache, taking their posters with it. Catalog lists now get a 60s deadline and one retry, `get_series_info` gets the same deadline, and a section that still fails is reported by name.
+- **A slow stream is no longer thrown away mid-load.** Each playback candidate had one fixed start deadline (12s for VOD) and was abandoned the moment it expired, even when the provider was still sending: the candidate was retried from scratch and the movie usually failed. A candidate that has already produced metadata or buffered bytes now gets one more window before the engine moves on; a candidate that produced nothing is still dropped on the first deadline.
 - **A failed refresh no longer replaces what is on screen.** `CatalogStore.mergeFailedSections` keeps the section already loaded, an incomplete catalog is not cached (so the next launch retries instead of serving an empty cache for its TTL), and the app says which section the provider did not answer for instead of showing it as empty.
 
 ## What changed in 1.1.0

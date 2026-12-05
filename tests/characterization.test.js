@@ -2241,3 +2241,47 @@ test('getSeriesInfo waits like a catalog list, not like a small API call', async
     await XtreamService.getSeriesInfo({ type: 'xtream', server: 'http://p.test', user: 'u', pass: 'p' }, 42);
     assert.deepEqual(timeouts, [Http.CATALOG_TIMEOUT_MS]);
 });
+
+test('a candidate that is still loading gets one more start window before it is abandoned', async () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/services/playbackEngine.js');
+    const Engine = env.window.IPTV.PlaybackEngine;
+    let nextCalls = 0;
+    Engine.tryNextCandidate = () => { nextCalls++; };
+
+    const player = {
+        _loadSessionId: 1,
+        visible: true,
+        currentItem: { type: 'movie' },
+        video: { readyState: 1, paused: true, playbackRate: 1, buffered: { length: 0 }, error: null },
+        isLiveStream: () => false
+    };
+
+    Engine.startWatchdog(player, player.currentItem, 1, 20);
+    await new Promise((r) => setTimeout(r, 28));
+    assert.equal(nextCalls, 0, 'metadata arrived, so it is slow rather than dead');
+    assert.equal(player._watchdogExtended, true);
+
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(nextCalls, 1, 'after the extra window it moves to the next candidate');
+});
+
+test('a candidate that produced nothing is abandoned on the first deadline', async () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/services/playbackEngine.js');
+    const Engine = env.window.IPTV.PlaybackEngine;
+    let nextCalls = 0;
+    Engine.tryNextCandidate = () => { nextCalls++; };
+
+    const player = {
+        _loadSessionId: 1,
+        visible: true,
+        currentItem: { type: 'movie' },
+        video: { readyState: 0, paused: true, playbackRate: 1, buffered: { length: 0 }, error: null },
+        isLiveStream: () => false
+    };
+
+    Engine.startWatchdog(player, player.currentItem, 1, 10);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(nextCalls, 1);
+});

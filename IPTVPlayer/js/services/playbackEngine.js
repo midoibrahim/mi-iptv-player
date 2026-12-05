@@ -355,6 +355,28 @@ window.IPTV.PlaybackEngine = {
         }
     },
 
+    _isLiveItem(player) {
+        if (!player) return false;
+        if (typeof player.isLiveStream === 'function') return Boolean(player.isLiveStream());
+        return Boolean(player.currentItem && player.currentItem.type === 'live');
+    },
+
+    /**
+     * True while a candidate has produced something (metadata, or buffered bytes) but is not
+     * playing yet, and has not errored. Used to tell "slow" apart from "dead".
+     */
+    _candidateIsFetching(player) {
+        if (!player || player._avplayActive) return false;
+        const v = player.video;
+        if (!v || v.error) return false;
+        if (v.readyState >= 1) return true;
+        try {
+            return Boolean(v.buffered && v.buffered.length > 0);
+        } catch (e) {
+            return false;
+        }
+    },
+
     startWatchdog(player, item, sessionId, timeoutMs = 8500) {
         this.clearWatchdog(player);
         const wdId = setTimeout(() => {
@@ -373,6 +395,15 @@ window.IPTV.PlaybackEngine = {
             }
 
             if (!hasVideoData) {
+                // A candidate that is still fetching (metadata or the first bytes) is slow, not
+                // dead. It used to be abandoned mid-load and retried from scratch, which is why a
+                // slow provider took forever and then failed. Give it one more window.
+                if (!this._isLiveItem(player) && this._candidateIsFetching(player) && !player._watchdogExtended) {
+                    player._watchdogExtended = true;
+                    console.warn('[PlaybackEngine] Candidate is still loading; extending its start deadline once');
+                    this.startWatchdog(player, item, sessionId, timeoutMs);
+                    return;
+                }
                 console.warn('[PlaybackEngine] Candidate timed out waiting for data, trying next...');
                 this.tryNextCandidate(player, item, sessionId);
             }
@@ -491,6 +522,7 @@ window.IPTV.PlaybackEngine = {
             player._resilienceItem = item;
             player._liveReloads = 0;
         }
+        player._watchdogExtended = false;
 
         this.startWatchdog(player, item, currentSessionId, isLive ? 7000 : 12000);
         const profile = this.getEngineProfile();

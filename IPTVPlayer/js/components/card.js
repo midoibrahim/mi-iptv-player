@@ -134,6 +134,7 @@ window.IPTV.Card = {
         card.tabIndex = 0;
 
         const posterSrc = item.poster || item.logo || '';
+        if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.card(item, type, posterSrc);
         const iconKey = type === 'live' ? 'live' : (type === 'series' ? 'series' : 'movies');
         const fallbackSvg = this._getIcon(iconKey, 'card-fallback-svg');
 
@@ -156,6 +157,10 @@ window.IPTV.Card = {
             img.className = 'card-poster';
             img.alt = '';
             img.decoding = 'async';
+            if (window.IPTV && window.IPTV.Diag) {
+                img.dataset.diagName = item.name || '';
+                img.dataset.diagRaw = posterSrc;
+            }
             // Replace the poster with a named tile. replaceWith is missing on some TV engines,
             // where the old handler threw and left a broken image in place.
             img._posterFail = function() {

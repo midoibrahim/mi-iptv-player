@@ -99,12 +99,15 @@ window.IPTV.Images = {
             if (onFail) onFail();
             return;
         }
+        const diag = window.IPTV && window.IPTV.Diag;
+        if (diag) diag.bind(img);
         let index = 0;
         let retried = false;
         try { img.referrerPolicy = 'no-referrer'; } catch (e) {}
         const advance = () => {
             if (index < list.length) {
                 img.src = list[index];
+                if (diag) diag.setUrl(img, list[index]);
                 index++;
                 return;
             }

@@ -114,7 +114,7 @@ window.IPTV.WatchProgressTracker = {
                         seriesId: seriesId,
                         seriesName: (sc && sc.seriesName) || item.name,
                         seasonNum: adjacent.nextSeason,
-                        episodeNum: adjacent.nextIndex + 1,
+                        episodeNum: nextEp.episode_num || nextEp.episode || (adjacent.nextIndex + 1),
                         episodeId: nextEp.id || nextEp.episode_num || null,
                         episodeTitle: nextEp.title || nextEp.name || `Episode ${adjacent.nextIndex + 1}`
                     };

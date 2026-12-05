@@ -253,6 +253,18 @@ window.IPTV.SeriesDetailView = {
             playIcon.innerHTML = playIconHtml;
             thumbContainer.appendChild(playIcon);
 
+            // Watch progress on the episode card itself (it used to show only in Continue Watching).
+            const watchedPct = this._getEpisodeProgressPercent(seriesInfo, seasonNum, ep, epNum);
+            if (watchedPct > 0) {
+                const progressBar = document.createElement('div');
+                progressBar.className = 'episode-progress';
+                progressBar.title = `${watchedPct}% watched`;
+                const fill = document.createElement('span');
+                fill.style.width = `${watchedPct}%`;
+                progressBar.appendChild(fill);
+                thumbContainer.appendChild(progressBar);
+            }
+
             if (window.IPTV.DownloadManager && window.IPTV.DownloadManager.isDesktop) {
                 const epDlBtn = document.createElement('button');
                 epDlBtn.className = 'ep-download-btn';
@@ -321,6 +333,26 @@ window.IPTV.SeriesDetailView = {
             frag.appendChild(card);
         });
         grid.appendChild(frag);
+    },
+
+    _getEpisodeProgressPercent(seriesInfo, seasonNum, ep, epNum) {
+        try {
+            const conn = window.IPTV.CatalogStore ? window.IPTV.CatalogStore.getConnection() : null;
+            if (!conn || !window.IPTV.Storage || typeof window.IPTV.Storage.getWatchProgress !== 'function') return 0;
+            const list = window.IPTV.Storage.getWatchProgress(conn) || [];
+            const seriesId = seriesInfo ? String(seriesInfo.id) : '';
+            for (let i = 0; i < list.length; i++) {
+                const rec = list[i];
+                if (!rec || String(rec.seriesId) !== seriesId) continue;
+                if (String(rec.seasonNum) !== String(seasonNum)) continue;
+                const sameEpisode = (ep && ep.id && String(rec.episodeId) === String(ep.id)) ||
+                    String(rec.episodeNum) === String(epNum);
+                if (!sameEpisode || !rec.duration) continue;
+                const pct = Math.round((rec.position / rec.duration) * 100);
+                return Math.max(0, Math.min(100, pct));
+            }
+        } catch (e) {}
+        return 0;
     },
 
     focusEpisodeCard(seasonNum, episodeId) {

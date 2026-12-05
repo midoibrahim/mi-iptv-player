@@ -18,6 +18,7 @@ window.IPTV.BrowseView = class {
         this.categories = [];
         this.selectedCategory = 'all';
         this.viewMode = 'grid'; // 'grid' | 'rows'
+        this._rowsShowAll = false;
         this._isRendered = false;
         this._filteredItems = [];
         this._renderedCount = 0;
@@ -50,6 +51,7 @@ window.IPTV.BrowseView = class {
         }
 
         this.selectedCategory = 'all';
+        this._rowsShowAll = false;
         this._isRendered = false;
 
         // Only render immediately if this section is currently visible on screen
@@ -59,6 +61,7 @@ window.IPTV.BrowseView = class {
     }
 
     clear() {
+        this._rowsShowAll = false;
         if (this._catChunkTimer) {
             clearTimeout(this._catChunkTimer);
             this._catChunkTimer = null;
@@ -353,6 +356,7 @@ window.IPTV.BrowseView = class {
             const li = e.target.closest('.category-item');
             if (!li) return;
             this.selectedCategory = li.dataset.cat || 'all';
+            this._rowsShowAll = false;
             if (this.sectionEl) {
                 this.sectionEl._lastFocusedCard = null;
                 this.sectionEl._lastFocusedCategory = li;
@@ -632,34 +636,104 @@ window.IPTV.BrowseView = class {
             }
         }
 
+        const catNames = Object.keys(groups);
+        // The first 15 rows are rendered up front so a huge playlist still opens quickly, but the
+        // rest is now reachable: a trailing button appends the remaining categories, and a row that
+        // is longer than 24 items ends with a "+N more" card that opens that category in grid view.
+        const firstPage = this._rowsShowAll ? catNames.length : Math.min(catNames.length, 15);
         const frag = document.createDocumentFragment();
-        // Limit to first 15 category rows initially for smooth rendering
-        const cats = Object.keys(groups).slice(0, 15);
-        for (let c = 0; c < cats.length; c++) {
-            const cat = cats[c];
-            const row = document.createElement('div');
-            row.className = 'browse-row';
-
-            const h = document.createElement('h3');
-            h.textContent = cat;
-            row.appendChild(h);
-
-            const scroll = document.createElement('div');
-            scroll.className = 'row-scroll';
-
-            const rowItems = groups[cat].slice(0, 24);
-            for (let j = 0; j < rowItems.length; j++) {
-                const item = rowItems[j];
-                const card = window.IPTV.Card.create(item, this.cardType, {
-                    isFavorite: window.IPTV.CatalogStore.isFavorite(item),
-                    onClick: (selectedItem, type) => this.app.onItemClick(selectedItem, type)
-                });
-                scroll.appendChild(card);
-            }
-
-            row.appendChild(scroll);
-            frag.appendChild(row);
+        for (let c = 0; c < firstPage; c++) {
+            frag.appendChild(this._buildRow(catNames[c], groups[catNames[c]]));
         }
         container.appendChild(frag);
+
+        if (!this._rowsShowAll && catNames.length > firstPage) {
+            const remaining = catNames.length - firstPage;
+            container.appendChild(this._buildShowAllRowsButton(
+                `Show ${remaining} more ${remaining === 1 ? 'category' : 'categories'}`,
+                () => {
+                    this._rowsShowAll = true;
+                    this._refreshContent();
+                }
+            ));
+        }
+    }
+
+    _buildRow(cat, allItems) {
+        const row = document.createElement('div');
+        row.className = 'browse-row';
+
+        const h = document.createElement('h3');
+        h.textContent = cat;
+        row.appendChild(h);
+
+        const scroll = document.createElement('div');
+        scroll.className = 'row-scroll';
+
+        const PAGE = 24;
+        const rowItems = allItems.slice(0, PAGE);
+        for (let j = 0; j < rowItems.length; j++) {
+            const item = rowItems[j];
+            const card = window.IPTV.Card.create(item, this.cardType, {
+                isFavorite: window.IPTV.CatalogStore.isFavorite(item),
+                onClick: (selectedItem, type) => this.app.onItemClick(selectedItem, type)
+            });
+            scroll.appendChild(card);
+        }
+
+        if (allItems.length > PAGE) {
+            const hidden = allItems.length - PAGE;
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'row-more-card';
+            more.tabIndex = 0;
+            more.textContent = `+${hidden} more`;
+            more.title = `Open ${cat} to see all ${allItems.length}`;
+            more.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this._openCategoryAsGrid(cat);
+            });
+            scroll.appendChild(more);
+        }
+
+        row.appendChild(scroll);
+        return row;
+    }
+
+    _buildShowAllRowsButton(label, onClick) {
+        const row = document.createElement('div');
+        row.className = 'browse-row browse-row-more';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'row-show-all-btn';
+        btn.tabIndex = 0;
+        btn.textContent = label;
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onClick();
+        });
+        row.appendChild(btn);
+        return row;
+    }
+
+    _openCategoryAsGrid(cat) {
+        this.selectedCategory = cat;
+        this._rowsShowAll = false;
+        const list = this.sectionEl ? this.sectionEl.querySelector('.category-list') : null;
+        if (list) {
+            const items = list.querySelectorAll('.category-item');
+            for (let i = 0; i < items.length; i++) {
+                items[i].classList.toggle('active', items[i].dataset.cat === cat);
+            }
+        }
+        const gridBtn = this.sectionEl ? this.sectionEl.querySelector('.view-btn[data-view="grid"]') : null;
+        if (gridBtn) {
+            gridBtn.click();
+        } else {
+            this.viewMode = 'grid';
+            this._refreshContent();
+        }
     }
 };

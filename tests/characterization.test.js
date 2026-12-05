@@ -2431,3 +2431,23 @@ test('Images.attach walks the artwork ladder and reports failure once', async ()
     I.attach(makeImg(), '', conn, () => { emptyFailed++; });
     assert.equal(emptyFailed, 1);
 });
+
+test('the repository carries no Windows reserved device names', () => {
+    // A shell redirect written for Windows (`where.exe ... 2>nul`) creates a real file called
+    // `nul` on Linux and macOS, and Windows cannot check such a name out at all: one stray file
+    // aborts `git pull` on a Windows machine. tizen-build/build.mjs did exactly that; this keeps
+    // the tree honest from now on.
+    const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+    const SKIP = new Set(['.git', 'node_modules', 'build', 'dist']);
+    const found = [];
+    const walk = (dir, rel) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            if (SKIP.has(entry.name)) continue;
+            const nextRel = rel ? rel + '/' + entry.name : entry.name;
+            if (RESERVED.test(entry.name)) found.push(nextRel);
+            if (entry.isDirectory()) walk(path.join(dir, entry.name), nextRel);
+        }
+    };
+    walk(ROOT, '');
+    assert.deepEqual(found, [], 'reserved device names break a Windows checkout: ' + found.join(', '));
+});

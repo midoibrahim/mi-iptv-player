@@ -67,3 +67,18 @@ Thumbs.db
 tizen-build/Debug/
 *.signed.wgt
 
+# Windows reserved device names. A shell redirect written for Windows (`2>nul`) creates a real
+# file with that name on Linux and macOS, and Windows cannot check such a file out at all, so
+# one stray file breaks `git pull` on Windows. These are reserved with or without an extension.
+nul
+nul.*
+con
+con.*
+prn
+prn.*
+aux
+aux.*
+com[1-9]
+com[1-9].*
+lpt[1-9]
+lpt[1-9].*

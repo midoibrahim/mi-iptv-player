@@ -144,6 +144,11 @@ function buildWgtArchive(sourceDir, outFile) {
 }
 
 function findTizenCli() {
+    // tizen.bat is a Windows launcher: there is nothing to find anywhere else. The lookup used
+    // to run `where.exe ... 2>nul` on every platform, and on Linux/macOS the shell turns that
+    // redirect into a real file named `nul` in the repo root - a Windows reserved device name
+    // that then breaks every Windows checkout. No shell redirect, and Windows only.
+    if (process.platform !== 'win32') return null;
     const candidates = [
         'C:\\tizen-studio\\tools\\ide\\bin\\tizen.bat',
         path.join(process.env.USERPROFILE || '', 'tizen-studio\\tools\\ide\\bin\\tizen.bat'),
@@ -152,7 +157,10 @@ function findTizenCli() {
         if (fs.existsSync(c)) return c;
     }
     try {
-        const out = execSync('where.exe tizen.bat 2>nul', { encoding: 'utf8' }).trim();
+        const out = execSync('where.exe tizen.bat', {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
         if (out) return out.split(/\r?\n/)[0].trim();
     } catch (e) {}
     return null;

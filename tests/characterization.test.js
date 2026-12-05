@@ -535,6 +535,7 @@ test('Platform adapter detects capabilities and delegates exitApp and fullscreen
     let platformBackCalled = false;
     let toggledFs = false;
     const env = createBrowserEnv({
+        // The Windows build loads webOSTV.js too, so window.webOS exists there as well.
         webOS: { platformBack: () => { platformBackCalled = true; } },
         electronDesktop: {
             downloads: { getAll: () => [] },
@@ -546,13 +547,33 @@ test('Platform adapter detects capabilities and delegates exitApp and fullscreen
 
     assert.equal(Platform.isDesktop(), true);
     assert.equal(Platform.hasDownloads(), true);
-    assert.equal(Platform.isWebOS(), true);
+    // Windows must not be reported as webOS: that is what made it run the TV code paths.
+    assert.equal(Platform.isWebOS(), false);
 
     Platform.toggleFullScreen();
     assert.equal(toggledFs, true);
 
     Platform.exitApp();
     assert.equal(platformBackCalled, true);
+});
+
+test('Platform adapter reports webOS only on a real webOS TV runtime', () => {
+    const tvEnv = createBrowserEnv({
+        navigator: { userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Safari/537.36' },
+        webOS: { service: { request: () => {} } }
+    });
+    loadScript(tvEnv, 'IPTVPlayer/js/core/platform.js');
+    assert.equal(tvEnv.window.IPTV.Platform.isWebOS(), true);
+    assert.equal(tvEnv.window.IPTV.Platform.isDesktop(), false);
+
+    const tizenEnv = createBrowserEnv({
+        navigator: { userAgent: 'Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36' },
+        webOS: { service: { request: () => {} } },
+        tizen: { application: {} }
+    });
+    loadScript(tizenEnv, 'IPTVPlayer/js/core/platform.js');
+    assert.equal(tizenEnv.window.IPTV.Platform.isTizen(), true);
+    assert.equal(tizenEnv.window.IPTV.Platform.isWebOS(), false);
 });
 
 test('companionCore.createCompanionHandler serves /api/info and consume-once /api/credentials', () => {
@@ -575,6 +596,7 @@ test('companionCore.createCompanionHandler serves /api/info and consume-once /ap
             req.method = method;
             req.url = url;
             req.headers = { host: '127.0.0.1:8089' };
+            req.socket = { remoteAddress: '127.0.0.1' };
             req.setEncoding = () => {};
             req.destroy = () => {};
 
@@ -896,7 +918,10 @@ test('PlaybackEngine & StreamResolver handle desktop VOD proxy candidate and ini
 });
 
 test('PlaybackEngine.getEngineProfile adapts buffer caps for Smart TV vs Desktop', () => {
-    const tvEnv = createBrowserEnv({ webOS: {} });
+    const tvEnv = createBrowserEnv({
+        navigator: { userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36' },
+        webOS: {}
+    });
     loadScript(tvEnv, 'IPTVPlayer/js/core/platform.js');
     loadScript(tvEnv, 'IPTVPlayer/js/services/playbackEngine.js');
     const tvProfile = tvEnv.window.IPTV.PlaybackEngine.getEngineProfile();
@@ -1002,10 +1027,19 @@ test('KeyHandler opens Search and focuses editable input on Desktop Ctrl+F witho
     assert.equal(prevented, true);
     assert.equal(stopped, true);
 
-    // Verify plain F (no Ctrl) still triggers Favorite rather than Search shortcut
+    // Plain F on the desktop build is the full-screen key, so it must not toggle a favorite too.
     assert.equal(KeyHandler.isDesktopSearchShortcut({ key: 'f', keyCode: 70, ctrlKey: false }), false);
-    assert.equal(KeyHandler.isFavoriteKey({ key: 'f', keyCode: 70, ctrlKey: false }), true);
+    assert.equal(KeyHandler.isFavoriteKey({ key: 'f', keyCode: 70, ctrlKey: false }), false);
     assert.equal(KeyHandler.isFavoriteKey({ key: 'f', keyCode: 70, ctrlKey: true }), false);
+
+    // On a TV there is no full-screen binding, so F stays the favorite key.
+    const tvEnv = createBrowserEnv({
+        navigator: { userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36' },
+        webOS: {}
+    });
+    loadScript(tvEnv, 'IPTVPlayer/js/core/platform.js');
+    loadScript(tvEnv, 'IPTVPlayer/js/core/keyHandler.js');
+    assert.equal(tvEnv.window.IPTV.KeyHandler.isFavoriteKey({ key: 'f', keyCode: 70, ctrlKey: false }), true);
 });
 
 test('XtreamService.formatEpisodeTitle and buildEpisodePlayItem normalize titles and build seriesContext', () => {
@@ -1992,4 +2026,91 @@ test('httpTransfer.executeHttpTransfer resumes bit-exactly with verified Content
 });
 
 
+test('companionCore refuses LAN devices without the setup token and allows loopback', () => {
+    const { EventEmitter } = require('node:events');
+    const companionCore = require('../IPTVService/companionCore');
 
+    const handler = companionCore.createCompanionHandler({
+        port: 8089,
+        host: 'tv',
+        staticDir: path.join(ROOT, 'IPTVPlayer')
+    });
+    const token = handler.getSetupToken();
+    assert.equal(typeof token, 'string');
+    assert.equal(token.length > 0, true);
+
+    function invoke(remoteAddress, method, url, body) {
+        return new Promise((resolve) => {
+            const req = new EventEmitter();
+            req.method = method;
+            req.url = url;
+            req.headers = { host: '192.168.1.20:8089' };
+            req.socket = { remoteAddress };
+            req.setEncoding = () => {};
+            req.destroy = () => {};
+            let statusCode = 200;
+            const res = {
+                writeHead(code) { statusCode = code; },
+                end(data) { resolve({ statusCode, body: data ? String(data) : '' }); }
+            };
+            handler(req, res);
+            if (body != null) {
+                req.emit('data', typeof body === 'string' ? body : JSON.stringify(body));
+                req.emit('end');
+            }
+        });
+    }
+
+    return Promise.all([
+        invoke('192.168.1.50', 'GET', '/api/info'),
+        invoke('192.168.1.50', 'POST', '/api/credentials', { server: 'http://evil.test', user: 'x', pass: 'y' }),
+        invoke('192.168.1.50', 'GET', '/api/proxy?url=http%3A%2F%2Fexample.com%2Fa.m3u8'),
+        invoke('192.168.1.50', 'GET', '/setup.html'),
+        invoke('127.0.0.1', 'GET', '/api/info'),
+        invoke('192.168.1.50', 'POST', '/api/credentials?t=' + encodeURIComponent(token), { server: 'http://provider.test', user: 'u', pass: 'p' })
+    ]).then((results) => {
+        assert.equal(results[0].statusCode, 403, 'LAN /api/info must be refused');
+        assert.equal(results[1].statusCode, 403, 'LAN credential post must be refused');
+        assert.equal(results[2].statusCode, 403, 'LAN proxy use must be refused');
+        assert.equal(results[3].statusCode, 403, 'setup page needs the token');
+        assert.equal(results[4].statusCode, 200, 'the app on the device itself is trusted');
+        assert.equal(results[5].statusCode, 200, 'a request holding the token is accepted');
+    });
+});
+
+test('Storage keeps favorites per profile instead of one global list', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/storage.js');
+    const { Storage } = env.window.IPTV;
+
+    const profileA = { type: 'xtream', server: 'http://a.test:8080', user: 'ua', pass: 'pa' };
+    const profileB = { type: 'xtream', server: 'http://b.test:8080', user: 'ub', pass: 'pb' };
+
+    Storage.saveFavorites(new Set(['movie_1', 'movie_2']), profileA);
+    Storage.saveFavorites(new Set(['movie_9']), profileB);
+
+    assert.deepEqual([...Storage.getFavorites(profileA)].sort(), ['movie_1', 'movie_2']);
+    assert.deepEqual([...Storage.getFavorites(profileB)], ['movie_9']);
+    assert.equal(env.localStorage.getItem('iptv_favs'), null, 'no global favorites key is written');
+});
+
+test('XtreamService keeps plot text past the first 15 movies and series', async () => {
+    const movies = [];
+    for (let i = 0; i < 20; i++) {
+        movies.push({ stream_id: i, name: 'Movie ' + i, category_id: 1, plot: 'Plot ' + i });
+    }
+    const env = createBrowserEnv({
+        fetch: async (url) => {
+            const body = url.indexOf('get_vod_streams') >= 0 ? movies
+                : url.indexOf('get_live_categories') >= 0 ? [{ category_id: 1, category_name: 'Films' }]
+                : url.indexOf('player_api.php') >= 0 ? { user_info: { auth: 1 } }
+                : [];
+            return { ok: true, status: 200, json: async () => body };
+        }
+    });
+    loadScript(env, 'IPTVPlayer/js/services/xtreamService.js');
+    const data = await env.window.IPTV.XtreamService.loadAll({ type: 'xtream', server: 'http://p.test', user: 'u', pass: 'p' });
+    assert.equal(data.movies.length, 20);
+    assert.equal(data.movies[0].plot, 'Plot 0');
+    assert.equal(data.movies[19].plot, 'Plot 19');
+});

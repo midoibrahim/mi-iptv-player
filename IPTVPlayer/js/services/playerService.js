@@ -224,6 +224,8 @@ window.IPTV.PlayerService = {
         this._userPaused = false;
         this._localToastShown = false;
         this._avplayTried = false;
+        this._avplayRecoveries = 0;
+        this._avplayFirstTried = false;
         this._initialSeekPending = (options && typeof options.initialSeekTime === 'number' && options.initialSeekTime > 0)
             ? options.initialSeekTime
             : null;

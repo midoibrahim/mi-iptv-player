@@ -70,38 +70,49 @@ window.IPTV.PlaybackEngine = {
     getEngineProfile() {
         const P = window.IPTV && window.IPTV.Platform;
         const isTv = Boolean(P && ((typeof P.isWebOS === 'function' && P.isWebOS()) || (typeof P.isTizen === 'function' && P.isTizen())));
+        // Read on every load, so the Quality and Buffer controls in Settings now actually
+        // change what the engine does instead of being saved and ignored.
+        const settings = (window.IPTV && window.IPTV.Storage && typeof window.IPTV.Storage.getSettings === 'function')
+            ? (window.IPTV.Storage.getSettings() || {})
+            : {};
+        const bufferSetting = settings.buffer || 'medium';
+        const bufferScale = bufferSetting === 'low' ? 0.6 : (bufferSetting === 'high' ? 1.5 : 1);
+        const QUALITY_HEIGHTS = { '480p': 480, '720p': 720, '1080p': 1080 };
+        const maxLevelHeight = QUALITY_HEIGHTS[settings.quality] || 0;
         if (isTv) {
             return {
                 enableWorker: false,
-                hlsMaxBufferLength: 20,
-                hlsMaxMaxBufferLength: 36,
-                hlsMaxBufferSize: 20 * 1000 * 1000,
-                hlsBackBufferLength: 10,
-                hlsLiveBackBufferLength: 8,
-                hlsCapLevelToPlayerSize: true,
+                hlsMaxBufferLength: Math.round(20 * bufferScale),
+                hlsMaxMaxBufferLength: Math.round(36 * bufferScale),
+                hlsMaxBufferSize: Math.round(20 * 1000 * 1000 * bufferScale),
+                hlsBackBufferLength: Math.round(10 * bufferScale),
+                hlsLiveBackBufferLength: Math.round(8 * bufferScale),
+                hlsCapLevelToPlayerSize: !maxLevelHeight,
+                maxLevelHeight: maxLevelHeight,
                 mpegtsLazyLoad: false,
                 mpegtsStashInitialSize: 384 * 1024,
                 mpegtsAutoCleanup: true,
-                mpegtsAutoCleanupMaxBackward: 25,
-                mpegtsAutoCleanupMinBackward: 12,
-                mpegtsLiveMaxLatency: 15.0,
+                mpegtsAutoCleanupMaxBackward: Math.round(25 * bufferScale),
+                mpegtsAutoCleanupMinBackward: Math.round(12 * bufferScale),
+                mpegtsLiveMaxLatency: bufferSetting === 'low' ? 10.0 : (bufferSetting === 'high' ? 20.0 : 15.0),
                 mpegtsLiveMinRemain: 4.0
             };
         }
         return {
             enableWorker: false,
-            hlsMaxBufferLength: 30,
-            hlsMaxMaxBufferLength: 60,
-            hlsMaxBufferSize: 60 * 1000 * 1000,
-            hlsBackBufferLength: 30,
-            hlsLiveBackBufferLength: 15,
-            hlsCapLevelToPlayerSize: false,
+            hlsMaxBufferLength: Math.round(30 * bufferScale),
+            hlsMaxMaxBufferLength: Math.round(60 * bufferScale),
+            hlsMaxBufferSize: Math.round(60 * 1000 * 1000 * bufferScale),
+            hlsBackBufferLength: Math.round(30 * bufferScale),
+            hlsLiveBackBufferLength: Math.round(15 * bufferScale),
+            hlsCapLevelToPlayerSize: !maxLevelHeight,
+            maxLevelHeight: maxLevelHeight,
             mpegtsLazyLoad: false,
             mpegtsStashInitialSize: 384 * 1024,
             mpegtsAutoCleanup: true,
-            mpegtsAutoCleanupMaxBackward: 60,
-            mpegtsAutoCleanupMinBackward: 30,
-            mpegtsLiveMaxLatency: 8.0,
+            mpegtsAutoCleanupMaxBackward: Math.round(60 * bufferScale),
+            mpegtsAutoCleanupMinBackward: Math.round(30 * bufferScale),
+            mpegtsLiveMaxLatency: bufferSetting === 'low' ? 5.0 : (bufferSetting === 'high' ? 12.0 : 8.0),
             mpegtsLiveMinRemain: 2.5
         };
     },
@@ -409,6 +420,41 @@ window.IPTV.PlaybackEngine = {
         if (S.avplay) S.avplay.destroy(player);
     },
 
+    /**
+     * A failed AVPlay attempt used to be a dead end: the player stopped with a toast and no
+     * retry. Give it one software retry before giving up.
+     */
+    recoverFromAvPlayFailure(player, item, url) {
+        if (!player || !item) return false;
+        const tries = player._avplayRecoveries || 0;
+        if (tries >= 1) return false;
+        player._avplayRecoveries = tries + 1;
+        console.warn('[PlaybackEngine] AVPlay failed, retrying the software pipeline once');
+        this.destroy(player);
+        player._avplayActive = false;
+        player._avplayTried = false;
+        if (document.body) document.body.classList.remove('avplay-active');
+        if (player.video) player.video.style.visibility = '';
+        const candidates = player.currentCandidates || [];
+        if (!candidates.length) return false;
+        player.currentCandidateIndex = 0;
+        this.loadCandidate(player, candidates[0], item);
+        return true;
+    },
+
+    /**
+     * Containers and codecs the browser engine cannot decode are better handed to the Samsung
+     * hardware decoder first, instead of waiting for every software candidate to time out.
+     */
+    shouldPreferAvPlayFirst(item, decodedUrl) {
+        if (!item) return false;
+        const url = String(decodedUrl || '');
+        const name = String(item.name || '');
+        if (/\.(mkv|avi|mov)($|\?)/i.test(url)) return true;
+        if (/hevc|h\.?265|x265|ac-?3|e-?ac-?3|dolby/i.test(name)) return true;
+        return false;
+    },
+
     playTizenAvPlay(player, url, item, sessionId) {
         const S = this._strategies();
         return Boolean(S.avplay && S.avplay.load(this, player, url, item, sessionId));
@@ -463,6 +509,17 @@ window.IPTV.PlaybackEngine = {
         };
 
         const S = this._strategies();
+
+        // Samsung hardware decoder first for content the browser engine cannot play.
+        if (!player._avplayFirstTried && this.isTizenAvPlayAvailable() && this.shouldPreferAvPlayFirst(item, decodedUrl)) {
+            player._avplayFirstTried = true;
+            player._avplayTried = true;
+            const avSession = this._createSession(player);
+            avSession.engine = 'avplay';
+            if (this.playTizenAvPlay(player, url, item, avSession.id)) return;
+            player._avplayTried = false;
+        }
+
         const ctx = { url, rawCandidateUrl, item, isLive, session, profile, armStallMonitor };
 
         // 1. HLS (.m3u8) Strategy

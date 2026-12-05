@@ -162,6 +162,15 @@ window.IPTV = window.IPTV || {};
 
                 hls.on(Hls.Events.MANIFEST_PARSED, () => {
                     if (player._loadSessionId !== currentSessionId) return;
+                    // Quality setting: cap the top rendition when the user picked a resolution.
+                    if (profile.maxLevelHeight && Array.isArray(hls.levels) && hls.levels.length > 1) {
+                        let cap = 0;
+                        for (let i = 0; i < hls.levels.length; i++) {
+                            const h = hls.levels[i] && hls.levels[i].height;
+                            if (!h || h <= profile.maxLevelHeight) cap = i;
+                        }
+                        try { hls.autoLevelCapping = cap; } catch (e) {}
+                    }
                     player._markCandidateSuccess(rawCandidateUrl);
                     const p = player.video.play();
                     if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -562,6 +571,9 @@ window.IPTV = window.IPTV || {};
                     onerror: (eventType) => {
                         if (player._loadSessionId !== sessionId || !player._avplayActive) return;
                         console.warn('[PlaybackEngine] Tizen AVPlay error:', eventType);
+                        if (typeof engine.recoverFromAvPlayFailure === 'function' && engine.recoverFromAvPlayFailure(player, item, url)) {
+                            return;
+                        }
                         this.destroy(player);
                         engine.setState(player, 'ERROR');
                         if (window.IPTV.EventBus) {
@@ -592,6 +604,9 @@ window.IPTV = window.IPTV || {};
                 }, (prepErr) => {
                     if (player._loadSessionId !== sessionId || !player._avplayActive) return;
                     console.warn('[PlaybackEngine] AVPlay prepareAsync failed:', prepErr);
+                    if (typeof engine.recoverFromAvPlayFailure === 'function' && engine.recoverFromAvPlayFailure(player, item, url)) {
+                        return;
+                    }
                     this.destroy(player);
                     engine.setState(player, 'ERROR');
                     if (window.IPTV.EventBus) {

@@ -38,32 +38,67 @@ if "%PROFILE%"=="" (
     exit /b 1
 )
 
+rem ---- find the tools: PATH first, then the standard Tizen Studio install
 set "SDB_BIN="
 set "TIZEN_BIN="
+set "TIZEN_VER="
+set "SDB_VER="
 
-if exist "C:\tizen-studio\tools\sdb.exe" set "SDB_BIN=C:\tizen-studio\tools\sdb.exe"
-if exist "%USERPROFILE%\tizen-studio\tools\sdb.exe" set "SDB_BIN=%USERPROFILE%\tizen-studio\tools\sdb.exe"
-if exist "%USERPROFILE%\.tizen-extension-platform\server\sdktools\data\tools\sdb.exe" set "SDB_BIN=%USERPROFILE%\.tizen-extension-platform\server\sdktools\data\tools\sdb.exe"
-if "%SDB_BIN%"=="" (
-    for /f "delims=" %%i in ('where.exe sdb.exe 2^>nul') do if "!SDB_BIN!"=="" set "SDB_BIN=%%i"
+rem 1) whatever the PATH already offers
+for %%E in (tizen.bat tizen.cmd tizen.exe) do (
+    if not defined TIZEN_BIN for /f "delims=" %%i in ('where.exe %%E 2^>nul') do if not defined TIZEN_BIN set "TIZEN_BIN=%%i"
+)
+for %%E in (sdb.exe sdb.cmd sdb) do (
+    if not defined SDB_BIN for /f "delims=" %%i in ('where.exe %%E 2^>nul') do if not defined SDB_BIN set "SDB_BIN=%%i"
 )
 
-if exist "C:\tizen-studio\tools\ide\bin\tizen.bat" set "TIZEN_BIN=C:\tizen-studio\tools\ide\bin\tizen.bat"
-if exist "%USERPROFILE%\tizen-studio\tools\ide\bin\tizen.bat" set "TIZEN_BIN=%USERPROFILE%\tizen-studio\tools\ide\bin\tizen.bat"
-if "%TIZEN_BIN%"=="" (
-    for /f "delims=" %%i in ('where.exe tizen.bat 2^>nul') do if "!TIZEN_BIN!"=="" set "TIZEN_BIN=%%i"
-)
+rem 2) then the usual Tizen Studio locations
+if not defined TIZEN_BIN if defined TIZEN_HOME if exist "%TIZEN_HOME%\tools\ide\bin\tizen.bat" set "TIZEN_BIN=%TIZEN_HOME%\tools\ide\bin\tizen.bat"
+if not defined TIZEN_BIN if exist "C:\tizen-studio\tools\ide\bin\tizen.bat" set "TIZEN_BIN=C:\tizen-studio\tools\ide\bin\tizen.bat"
+if not defined TIZEN_BIN if exist "%USERPROFILE%\tizen-studio\tools\ide\bin\tizen.bat" set "TIZEN_BIN=%USERPROFILE%\tizen-studio\tools\ide\bin\tizen.bat"
+if not defined TIZEN_BIN if exist "%LOCALAPPDATA%\Programs\TizenStudio\tools\ide\bin\tizen.bat" set "TIZEN_BIN=%LOCALAPPDATA%\Programs\TizenStudio\tools\ide\bin\tizen.bat"
+if not defined TIZEN_BIN if exist "%USERPROFILE%\.tizen-extension-platform\server\sdktools\data\tools\tizen-core\tizen.bat" set "TIZEN_BIN=%USERPROFILE%\.tizen-extension-platform\server\sdktools\data\tools\tizen-core\tizen.bat"
 
-if "%TIZEN_BIN%"=="" (
-    echo [ERROR] The Tizen CLI was not found ^(tizen.bat^).
-    echo Install Tizen Studio with the Samsung TV extension, or add
+if not defined SDB_BIN if defined TIZEN_HOME if exist "%TIZEN_HOME%\tools\sdb.exe" set "SDB_BIN=%TIZEN_HOME%\tools\sdb.exe"
+if not defined SDB_BIN if exist "C:\tizen-studio\tools\sdb.exe" set "SDB_BIN=C:\tizen-studio\tools\sdb.exe"
+if not defined SDB_BIN if exist "%USERPROFILE%\tizen-studio\tools\sdb.exe" set "SDB_BIN=%USERPROFILE%\tizen-studio\tools\sdb.exe"
+if not defined SDB_BIN if exist "%LOCALAPPDATA%\Programs\TizenStudio\tools\sdb.exe" set "SDB_BIN=%LOCALAPPDATA%\Programs\TizenStudio\tools\sdb.exe"
+if not defined SDB_BIN if exist "%USERPROFILE%\.tizen-extension-platform\server\sdktools\data\tools\sdb.exe" set "SDB_BIN=%USERPROFILE%\.tizen-extension-platform\server\sdktools\data\tools\sdb.exe"
+
+if not defined TIZEN_BIN (
+    echo [ERROR] Could not find the Tizen CLI.
+    echo.
+    echo Looked for tizen.bat, tizen.cmd or tizen.exe on PATH, and in:
+    echo   %%TIZEN_HOME%%\tools\ide\bin
     echo   C:\tizen-studio\tools\ide\bin
-    echo to PATH, then run this again.
+    echo   %%USERPROFILE%%\tizen-studio\tools\ide\bin
+    echo   %%LOCALAPPDATA%%\Programs\TizenStudio\tools\ide\bin
+    echo.
+    echo Install Tizen Studio with the Samsung TV extension - the normal
+    echo Tizen Studio installer, not a package-manager build of the CLI - or
+    echo put the tizen command on PATH, then run this again.
     exit /b 1
 )
 
-echo Profile : %PROFILE%
-echo CLI     : %TIZEN_BIN%
+if not defined SDB_BIN (
+    echo [ERROR] Found the Tizen CLI at:
+    echo   %TIZEN_BIN%
+    echo but not sdb.
+    echo.
+    echo Looked for sdb.exe on PATH and in the same Tizen Studio folders.
+    echo sdb ships with Tizen Studio in its tools folder; add that folder to
+    echo PATH, or install Tizen Studio properly, then run this again.
+    exit /b 1
+)
+
+for /f "delims=" %%v in ('call "%TIZEN_BIN%" version 2^>nul') do if not defined TIZEN_VER set "TIZEN_VER=%%v"
+for /f "delims=" %%v in ('call "%SDB_BIN%" version 2^>nul') do if not defined SDB_VER set "SDB_VER=%%v"
+
+echo Profile  : %PROFILE%
+echo Tizen CLI: %TIZEN_BIN%
+if defined TIZEN_VER echo            %TIZEN_VER%
+echo sdb      : %SDB_BIN%
+if defined SDB_VER echo            %SDB_VER%
 echo.
 
 rem ---- does that certificate profile exist?
@@ -134,13 +169,6 @@ if "%TV_IP%"=="" (
     echo   tizen install -s ^<TV_IP^>:26101 -n %WGT_NAME% -- "%RESULT%"
     echo   tizen run -s ^<TV_IP^>:26101 -p %APP_ID%
     exit /b 0
-)
-
-if "%SDB_BIN%"=="" (
-    echo.
-    echo [ERROR] sdb.exe was not found, so the TV cannot be reached.
-    echo It ships with Tizen Studio: C:\tizen-studio\tools\sdb.exe
-    exit /b 1
 )
 
 echo.

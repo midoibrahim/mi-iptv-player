@@ -8,6 +8,11 @@ If you only want the commands: run `sign-tizen.bat <profile name> [TV_IP]` from 
 It signs, and when you give it a TV IP it installs and launches too. The rest of this page is what
 that script does and how to fix it when a step fails.
 
+The script finds its tools the same way you would: `tizen` and `sdb` on PATH first, then the usual
+Tizen Studio folders (`%TIZEN_HOME%`, `C:\tizen-studio`, `%USERPROFILE%\tizen-studio`,
+`%LOCALAPPDATA%\Programs\TizenStudio`). It prints which one it picked and its version before it
+does anything, so a wrong install is obvious in the first few lines.
+
 ---
 
 ## 1. One-time: a certificate profile for your TV

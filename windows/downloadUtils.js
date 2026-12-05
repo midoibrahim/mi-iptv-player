@@ -6,10 +6,31 @@
 
 'use strict';
 
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
+
+let _ffmpegAvailable = null;
+
+/**
+ * Conversion to universal MP4 spawns ffmpeg from PATH. When it is missing the conversion used
+ * to fail only after the download finished, leaving a file that was never converted. Detect it
+ * once, up front.
+ */
+function isFfmpegAvailable() {
+    if (_ffmpegAvailable !== null) return _ffmpegAvailable;
+    try {
+        const probe = spawnSync('ffmpeg', ['-version'], { windowsHide: true, timeout: 5000 });
+        _ffmpegAvailable = Boolean(probe && probe.status === 0);
+    } catch (e) {
+        _ffmpegAvailable = false;
+    }
+    if (!_ffmpegAvailable) {
+        console.warn('[Downloader] ffmpeg was not found on PATH. Universal MP4 conversion is unavailable until it is installed.');
+    }
+    return _ffmpegAvailable;
+}
 
 function ensureDir(dirPath) {
     try {
@@ -298,6 +319,7 @@ function removeSegmentMeta(task) {
 }
 
 module.exports = {
+    isFfmpegAvailable,
     ensureDir,
     sanitizeFileName,
     formatBytes,

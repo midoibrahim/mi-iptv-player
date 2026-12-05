@@ -190,6 +190,19 @@ window.IPTV.DownloadManager = {
             });
         }
 
+        // Conversion needs ffmpeg. If it is missing, disable the option and say so instead of
+        // failing after a finished download.
+        if (checkAutoMp4 && this.settings && this.settings.ffmpegAvailable === false) {
+            checkAutoMp4.checked = false;
+            checkAutoMp4.disabled = true;
+            const label = checkAutoMp4.closest ? checkAutoMp4.closest('label') : null;
+            const labelText = label ? label.querySelector('span[title]') : null;
+            if (labelText) {
+                labelText.textContent = 'Universal TV Compatibility (ffmpeg not found)';
+                labelText.title = 'ffmpeg is not installed or not on PATH, so conversion is unavailable.';
+            }
+        }
+
         const selectParallel = this.sectionEl.querySelector('#dl-select-parallel');
         if (selectParallel) {
             selectParallel.addEventListener('change', (e) => this.setParallelDownloads(e.target.value));
@@ -376,6 +389,17 @@ window.IPTV.DownloadManager = {
         }
     },
 
+    // Provider-supplied titles and file paths were interpolated straight into innerHTML on a
+    // page that (on Windows) runs with web security off. Escape them.
+    _esc(value) {
+        return String(value === undefined || value === null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
     _createActiveCard(task) {
         const card = document.createElement('div');
         card.className = 'download-card download-card-active';
@@ -401,12 +425,12 @@ window.IPTV.DownloadManager = {
 
         card.innerHTML = `
             <div class="dl-card-thumb">
-                ${posterSrc ? `<img src="${posterSrc}" alt="" onerror="this.style.display='none'">` : ''}
+                ${posterSrc ? `<img src="${this._esc(posterSrc)}" alt="" onerror="this.style.display='none'">` : ''}
                 <div class="dl-type-badge">${task.type === 'series' ? 'EPISODE' : 'MOVIE'}</div>
             </div>
             <div class="dl-card-main">
                 <div class="dl-card-header">
-                    <h4 class="dl-card-title" title="${task.title}">${task.title}</h4>
+                    <h4 class="dl-card-title" title="${this._esc(task.title)}">${this._esc(task.title)}</h4>
                     <span class="dl-card-status ${statusClass}">${statusLabel}</span>
                 </div>
                 <div class="dl-progress-wrapper">
@@ -458,19 +482,19 @@ window.IPTV.DownloadManager = {
 
         card.innerHTML = `
             <div class="dl-card-thumb">
-                ${posterSrc ? `<img src="${posterSrc}" alt="" onerror="this.style.display='none'">` : ''}
+                ${posterSrc ? `<img src="${this._esc(posterSrc)}" alt="" onerror="this.style.display='none'">` : ''}
                 <div class="dl-type-badge">${item.type === 'series' ? 'EPISODE' : 'MOVIE'}</div>
             </div>
             <div class="dl-card-main">
                 <div class="dl-card-header">
-                    <h4 class="dl-card-title" title="${item.title}">${item.title}</h4>
+                    <h4 class="dl-card-title" title="${this._esc(item.title)}">${this._esc(item.title)}</h4>
                     <span class="dl-card-status completed">${item.existsOnDisk ? 'Downloaded' : 'File Removed'}</span>
                 </div>
                 <div class="dl-card-meta">
                     <span class="dl-meta-size">${item.fileSizeFormatted || 'Ready'}</span>
                     ${dateStr ? `<span class="dl-meta-date">${dateStr}</span>` : ''}
                     ${item.isUniversalMp4 || (item.fileName && item.fileName.toLowerCase().endsWith('.mp4')) ? '<span class="dl-badge-compat" title="Universal H.264 + AAC 48kHz MP4 (Compatible with all TVs & Older Receivers)">✓ TV Compatible</span>' : ''}
-                    <span class="dl-meta-path" title="${item.filePath || ''}">${item.fileName || ''}</span>
+                    <span class="dl-meta-path" title="${this._esc(item.filePath || '')}">${this._esc(item.fileName || '')}</span>
                 </div>
             </div>
             <div class="dl-card-actions">
@@ -481,7 +505,7 @@ window.IPTV.DownloadManager = {
                     <button class="btn-ghost dl-btn-show" tabindex="0" title="Show in File Explorer">
                         Show in Folder
                     </button>
-                    ${(!item.isUniversalMp4 && item.fileName && item.fileName.toLowerCase().endsWith('.mkv')) ? `
+                    ${(!item.isUniversalMp4 && this.settings.ffmpegAvailable !== false && item.fileName && item.fileName.toLowerCase().endsWith('.mkv')) ? `
                     <button class="btn-ghost dl-btn-convert" tabindex="0" title="Convert to Universal MP4 (H.264 + AAC 48kHz) for Older Receivers and Smart TVs">
                         Convert to TV MP4
                     </button>

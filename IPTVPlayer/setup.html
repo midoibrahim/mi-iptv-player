@@ -440,8 +440,16 @@
                 return;
             }
 
-            // Default local companion server (webOS & Windows)
-            var resp = await fetch('/api/credentials', {
+            // Default local companion server (webOS & Windows). The setup link carries a token
+            // and the server rejects posts that do not present it.
+            var setupToken = '';
+            try {
+                setupToken = new URLSearchParams(window.location.search).get('t') || '';
+            } catch (tokenErr) {
+                var tokenMatch = /[?&]t=([^&]+)/.exec(window.location.search || '');
+                setupToken = tokenMatch ? decodeURIComponent(tokenMatch[1]) : '';
+            }
+            var resp = await fetch('/api/credentials' + (setupToken ? ('?t=' + encodeURIComponent(setupToken)) : ''), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(creds)

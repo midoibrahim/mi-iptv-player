@@ -8,6 +8,7 @@ const { app, dialog, shell, powerSaveBlocker } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const {
+    isFfmpegAvailable,
     ensureDir,
     sanitizeFileName,
     formatBytes,
@@ -173,7 +174,8 @@ class Downloader {
         return {
             saveDirectory: this.settings.saveDirectory,
             askEveryTime: Boolean(this.settings.askEveryTime),
-            autoConvertToMp4: this.settings.autoConvertToMp4 !== false,
+            autoConvertToMp4: (this.settings.autoConvertToMp4 !== false) && isFfmpegAvailable(),
+            ffmpegAvailable: isFfmpegAvailable(),
             maxConcurrent: Math.max(1, parseInt(this.settings.maxConcurrent, 10) || 1)
         };
     }

@@ -19,6 +19,7 @@
 
 var http = require('http');
 var https = require('https');
+var crypto = require('crypto');
 var fs = require('fs');
 var os = require('os');
 var path = require('path');
@@ -118,7 +119,10 @@ function serveStatic(res, staticDir, pathname) {
     }
     var resolvedRoot = path.normalize(staticDir);
     var file = path.normalize(path.join(resolvedRoot, target));
-    if (file.indexOf(resolvedRoot) !== 0) {
+    // A prefix test let a sibling folder whose name merely starts the same way through
+    // (/srv/www2 when the root is /srv/www). Compare the relative path instead.
+    var relTarget = path.relative(resolvedRoot, file);
+    if (relTarget.indexOf('..') === 0 || path.isAbsolute(relTarget)) {
         res.writeHead(403);
         res.end();
         return;
@@ -139,8 +143,9 @@ function serveStatic(res, staticDir, pathname) {
     });
 }
 
-function proxyStream(req, res, target, port, agents, redirects) {
+function proxyStream(req, res, target, port, agents, redirects, allowInsecure) {
     var hopCount = redirects || 0;
+    var insecure = Boolean(allowInsecure);
     var parsed;
     try { parsed = urlLib.parse(target); } catch (e) { parsed = null; }
     if (!parsed || !/^https?:$/.test(parsed.protocol || '')) {
@@ -161,11 +166,12 @@ function proxyStream(req, res, target, port, agents, redirects) {
         path: parsed.path,
         headers: headers,
         agent: agent,
-        rejectUnauthorized: false
+        // Verify by default. A provider with a broken certificate is retried once below.
+        rejectUnauthorized: !insecure
     }, function (up) {
         if (up.statusCode >= 300 && up.statusCode < 400 && up.headers.location && hopCount < 5) {
             up.resume();
-            proxyStream(req, res, urlLib.resolve(target, up.headers.location), port, agents, hopCount + 1);
+            proxyStream(req, res, urlLib.resolve(target, up.headers.location), port, agents, hopCount + 1, insecure);
             return;
         }
         var ctype = (up.headers['content-type'] || '').toLowerCase();
@@ -210,17 +216,25 @@ function proxyStream(req, res, target, port, agents, redirects) {
                     var text = Buffer.concat(chunks).toString('utf8');
                     var hostHeader = (req.headers && req.headers.host) ? req.headers.host : ('127.0.0.1:' + port);
                     var proxyOrigin = 'http://' + hostHeader;
+                    // Keep the setup token on every rewritten child URL, so segments fetched by
+                    // the phone's browser are still authorised.
+                    var incomingToken = '';
+                    try {
+                        var inQuery = urlLib.parse(req.url || '', true).query;
+                        incomingToken = (inQuery && (inQuery.t || inQuery.token)) || '';
+                    } catch (inErr) { incomingToken = ''; }
+                    var tokenSuffix = incomingToken ? ('&t=' + encodeURIComponent(String(incomingToken))) : '';
                     var rewritten = text.split(/\r?\n/).map(function (line) {
                         var trimmed = line.trim();
                         if (!trimmed) return line;
                         if (trimmed.charAt(0) === '#') {
                             return line.replace(/URI="([^"]+)"/g, function (m, uriVal) {
                                 var absUri = urlLib.resolve(target, uriVal);
-                                return 'URI="' + proxyOrigin + '/api/proxy?url=' + encodeURIComponent(absUri) + '"';
+                                return 'URI="' + proxyOrigin + '/api/proxy?url=' + encodeURIComponent(absUri) + tokenSuffix + '"';
                             });
                         }
                         var absUrl = urlLib.resolve(target, trimmed);
-                        return proxyOrigin + '/api/proxy?url=' + encodeURIComponent(absUrl);
+                        return proxyOrigin + '/api/proxy?url=' + encodeURIComponent(absUrl) + tokenSuffix;
                     }).join('\n');
                     var buf = typeof Buffer.from === 'function' ? Buffer.from(rewritten, 'utf8') : new Buffer(rewritten, 'utf8');
                     out['Content-Type'] = 'application/vnd.apple.mpegurl';
@@ -255,6 +269,18 @@ function proxyStream(req, res, target, port, agents, redirects) {
         if (upstream.socket) upstream.socket.setTimeout(0);
     });
     upstream.on('error', function (e) {
+        var code = (e && e.code) || '';
+        var certIssue = code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+            code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
+            code === 'SELF_SIGNED_CERT_IN_CHAIN' ||
+            code === 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY' ||
+            code === 'CERT_HAS_EXPIRED' ||
+            code === 'ERR_TLS_CERT_ALTNAME_INVALID';
+        if (certIssue && !insecure) {
+            console.warn('[Companion] Certificate check failed for ' + parsed.hostname + ' (' + code + '); retrying once without verification');
+            proxyStream(req, res, target, port, agents, hopCount, true);
+            return;
+        }
         if (!res.headersSent) sendJson(res, 502, { error: 'Streaming proxy error: ' + e.message });
         else res.end();
     });
@@ -274,14 +300,47 @@ function createCompanionHandler(options) {
     var onCredentialsReceived = typeof opts.onCredentialsReceived === 'function' ? opts.onCredentialsReceived : null;
 
     var pendingCredentials = null;
+    // The setup port used to accept anything on the LAN: any device could post a provider or
+    // use it as an open proxy. A random token, carried only in the QR setup link, is now
+    // required from every device that is not this machine.
+    var accessToken = opts.token || crypto.randomBytes(12).toString('hex');
+
+    function toBuffer(str) {
+        return typeof Buffer.from === 'function' ? Buffer.from(str, 'utf8') : new Buffer(str, 'utf8');
+    }
+
+    function isLoopback(req) {
+        var addr = (req.socket && req.socket.remoteAddress) || '';
+        return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+    }
+
+    function tokenMatches(supplied) {
+        if (!accessToken || !supplied) return false;
+        var a = toBuffer(String(supplied));
+        var b = toBuffer(accessToken);
+        if (a.length !== b.length) return false;
+        var diff = 0;
+        for (var i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+        return diff === 0;
+    }
+
+    function requestToken(parsed) {
+        if (parsed && parsed.query && (parsed.query.t || parsed.query.token)) {
+            return parsed.query.t || parsed.query.token;
+        }
+        return '';
+    }
+
     var agents = {
         httpAgent: new http.Agent({ keepAlive: true, maxSockets: 16 }),
-        httpsAgent: new https.Agent({ keepAlive: true, maxSockets: 16, rejectUnauthorized: false })
+        httpsAgent: new https.Agent({ keepAlive: true, maxSockets: 16 })
     };
 
     function handle(req, res) {
         var parsed = urlLib.parse(req.url || '/', true);
         var p = parsed.pathname;
+        var loopback = isLoopback(req);
+        var authorized = loopback || tokenMatches(requestToken(parsed));
 
         if (req.method === 'OPTIONS') {
             sendJson(res, 200, {});
@@ -289,12 +348,18 @@ function createCompanionHandler(options) {
         }
 
         if (p === '/api/info' && req.method === 'GET') {
+            // Only the app running on this machine may ask: the reply carries the setup token.
+            if (!loopback) {
+                sendJson(res, 403, { error: 'Setup token required' });
+                return;
+            }
             if (onPoll) onPoll();
             var ip = getLanIp(preferredIfaces);
             sendJson(res, 200, {
                 ip: ip,
                 port: port,
-                setupUrl: 'http://' + ip + ':' + port + '/setup.html',
+                setupUrl: 'http://' + ip + ':' + port + '/setup.html?t=' + accessToken,
+                token: accessToken,
                 host: hostLabel
             });
             return;
@@ -302,6 +367,11 @@ function createCompanionHandler(options) {
 
         if (p === '/api/credentials') {
             if (req.method === 'GET') {
+                // The TV polls this endpoint; a phone on the LAN must not be able to read it.
+                if (!loopback) {
+                    sendJson(res, 403, { error: 'Setup token required' });
+                    return;
+                }
                 if (onPoll) onPoll();
                 if (pendingCredentials) {
                     var creds = pendingCredentials;
@@ -313,6 +383,10 @@ function createCompanionHandler(options) {
                 return;
             }
             if (req.method === 'POST') {
+                if (!authorized) {
+                    sendJson(res, 403, { status: 'error', message: 'Setup link expired. Scan the QR code on your TV again.' });
+                    return;
+                }
                 var raw = '';
                 if (typeof req.setEncoding === 'function') req.setEncoding('utf8');
                 req.on('data', function (c) {
@@ -333,6 +407,10 @@ function createCompanionHandler(options) {
         }
 
         if (p === '/api/proxy' && req.method === 'GET') {
+            if (!authorized) {
+                sendJson(res, 403, { error: 'Setup token required' });
+                return;
+            }
             if (!parsed.query || !parsed.query.url) {
                 sendJson(res, 400, { error: 'Missing url parameter' });
                 return;
@@ -342,6 +420,11 @@ function createCompanionHandler(options) {
         }
 
         if (req.method === 'GET') {
+            if (!authorized && (p === '/' || p === '/setup' || p === '/setup/' || p === '/setup.html')) {
+                res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end('Open the setup link shown on your TV (scan its QR code).');
+                return;
+            }
             serveStatic(res, staticDir, p);
             return;
         }
@@ -351,6 +434,10 @@ function createCompanionHandler(options) {
 
     handle.resetCredentials = function () {
         pendingCredentials = null;
+    };
+
+    handle.getSetupToken = function () {
+        return accessToken;
     };
 
     handle.getLanIp = function () {

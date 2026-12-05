@@ -114,6 +114,7 @@ window.IPTV.Storage = {
             const connKey = this.getConnectionKey(target);
             if (connKey) {
                 try { localStorage.removeItem(`${this.KEYS.WATCH_PROGRESS}_${connKey}`); } catch(e) {}
+                try { localStorage.removeItem(`${this.KEYS.FAVORITES}_${connKey}`); } catch(e) {}
             }
         }
 
@@ -154,19 +155,35 @@ window.IPTV.Storage = {
         } catch(e) {}
     },
 
-    // ---- Favorites ----
-    getFavorites() {
+    // ---- Favorites (one set per profile/connection, like watch progress) ----
+    _favoritesKey(conn) {
+        const connKey = this.getConnectionKey(conn || this.getConnection());
+        return connKey ? `${this.KEYS.FAVORITES}_${connKey}` : this.KEYS.FAVORITES;
+    },
+
+    getFavorites(conn) {
+        const key = this._favoritesKey(conn);
         try {
-            const f = localStorage.getItem(this.KEYS.FAVORITES);
-            return f ? new Set(JSON.parse(f)) : new Set();
+            let raw = localStorage.getItem(key);
+            if (!raw) {
+                // One-time move of the old global favorites list into the active profile.
+                const legacy = localStorage.getItem(this.KEYS.FAVORITES);
+                if (legacy) {
+                    localStorage.setItem(key, legacy);
+                    localStorage.removeItem(this.KEYS.FAVORITES);
+                    raw = legacy;
+                }
+            }
+            return raw ? new Set(JSON.parse(raw)) : new Set();
         } catch(e) {
             return new Set();
         }
     },
 
-    saveFavorites(favoritesSet) {
+    saveFavorites(favoritesSet, conn) {
+        const key = this._favoritesKey(conn);
         try {
-            localStorage.setItem(this.KEYS.FAVORITES, JSON.stringify([...favoritesSet]));
+            localStorage.setItem(key, JSON.stringify([...favoritesSet]));
         } catch(e) {}
     },
 

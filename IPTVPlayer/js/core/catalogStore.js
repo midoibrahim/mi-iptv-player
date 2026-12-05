@@ -15,8 +15,12 @@ window.IPTV.CatalogStore = {
     favorites: new Set(),
 
     init() {
+        this.reloadFavorites();
+    },
+
+    reloadFavorites() {
         if (window.IPTV.Storage && typeof window.IPTV.Storage.getFavorites === 'function') {
-            this.favorites = window.IPTV.Storage.getFavorites();
+            this.favorites = window.IPTV.Storage.getFavorites(this.connection);
         } else {
             this.favorites = new Set();
         }
@@ -24,6 +28,8 @@ window.IPTV.CatalogStore = {
 
     setConnection(conn) {
         this.connection = conn || null;
+        // Favorites are stored per profile now: reload them whenever the profile changes.
+        this.reloadFavorites();
     },
 
     getConnection() {
@@ -110,7 +116,7 @@ window.IPTV.CatalogStore = {
         }
 
         if (window.IPTV.Storage && typeof window.IPTV.Storage.saveFavorites === 'function') {
-            window.IPTV.Storage.saveFavorites(this.favorites);
+            window.IPTV.Storage.saveFavorites(this.favorites, this.connection);
         }
         if (window.IPTV.EventBus) {
             window.IPTV.EventBus.emit('favorites:changed', { item, isFavorite: added });

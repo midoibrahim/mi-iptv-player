@@ -358,6 +358,45 @@ window.IPTV.Images = {
     },
 
     /**
+     * The v1.0.0 path, restored: the URL the panel gave, handed straight to the browser.
+     * No queue, no deadline, no second guess about the scheme - the browser's own connection
+     * pool decides how many run at once, exactly as it did before 1.1.0. The ladder in
+     * attach() only takes over for a poster whose first load actually fails.
+     */
+    direct(img, url, conn, onFail) {
+        if (!img) {
+            if (onFail) onFail();
+            return;
+        }
+        const list = this.candidates(url, conn);
+        if (!list.length) {
+            if (onFail) onFail();
+            return;
+        }
+        const src = this._cachedFor(url) || list[0];
+        this._stats.attached++;
+        try { img.referrerPolicy = 'no-referrer'; } catch (e) {}
+        img.onload = () => {
+            img.onload = null;
+            img.onerror = null;
+            this._remember(url, src);
+            this._stats.loaded++;
+            try { img.style.display = ''; } catch (e) {}
+            try { if (img.classList && img.classList.add) img.classList.add('is-loaded'); } catch (e) {}
+        };
+        img.onerror = () => {
+            img.onload = null;
+            img.onerror = null;
+            this._stats.failed++;
+            // The URL the panel gave did not load: now, and only now, walk the ladder.
+            this.attach(img, url, conn, onFail);
+        };
+        try { img.src = src; } catch (e) {}
+        const diag = window.IPTV && window.IPTV.Diag;
+        if (diag && diag.setUrl) diag.setUrl(img, src);
+    },
+
+    /**
      * Sets the best candidate on an <img>, walks the ladder, then calls onFail exactly once.
      * Queued behind the in-flight cap; the remembered URL for this poster is tried first.
      */

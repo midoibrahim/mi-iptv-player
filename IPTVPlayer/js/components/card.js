@@ -63,8 +63,15 @@ window.IPTV.Card = {
      */
     _assignPoster(img, src) {
         if (!img || !src) return;
-        if (window.IPTV && window.IPTV.Images) {
-            window.IPTV.Images.attach(img, src, null, img._posterFail);
+        const Img = window.IPTV && window.IPTV.Images;
+        if (Img && typeof Img.direct === 'function') {
+            // v1.0.0: the panel's URL goes straight to the browser. The ladder is a fallback
+            // for a poster whose first load fails, not the path every poster walks.
+            Img.direct(img, src, null, img._posterFail);
+            return;
+        }
+        if (Img && typeof Img.attach === 'function') {
+            Img.attach(img, src, null, img._posterFail);
             return;
         }
         img.src = src;

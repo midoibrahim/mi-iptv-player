@@ -109,8 +109,14 @@ window.IPTV.XtreamService = {
         // an empty catalog, or a timeout would wipe the section it already has.
         const failedSections = [];
 
+        // v1.0.0 asked for all three lists at once. Waiting for them one after another tripled
+        // the time before a grid could appear on a slow panel, so they run together again.
         if (onProgress) onProgress('Loading live channels...');
-        const liveList = await this.fetchCatalogList(`${base}/player_api.php?${auth}&action=get_live_streams`, 'Live');
+        const [liveList, vodList, serList] = await Promise.all([
+            this.fetchCatalogList(`${base}/player_api.php?${auth}&action=get_live_streams`, 'Live'),
+            this.fetchCatalogList(`${base}/player_api.php?${auth}&action=get_vod_streams`, 'Movies'),
+            this.fetchCatalogList(`${base}/player_api.php?${auth}&action=get_series`, 'Series')
+        ]);
         if (!liveList.ok) failedSections.push('live');
         let rawLive = liveList.data;
         const liveArr = Array.isArray(rawLive) ? rawLive : [];
@@ -142,7 +148,6 @@ window.IPTV.XtreamService = {
 
         // Map movies (VOD)
         if (onProgress) onProgress('Loading movies...');
-        const vodList = await this.fetchCatalogList(`${base}/player_api.php?${auth}&action=get_vod_streams`, 'Movies');
         if (!vodList.ok) failedSections.push('movies');
         let rawVod = vodList.data;
         const vodArr = Array.isArray(rawVod) ? rawVod : [];
@@ -173,7 +178,6 @@ window.IPTV.XtreamService = {
 
         // Map series
         if (onProgress) onProgress('Loading series...');
-        const serList = await this.fetchCatalogList(`${base}/player_api.php?${auth}&action=get_series`, 'Series');
         if (!serList.ok) failedSections.push('series');
         let rawSer = serList.data;
         const serArr = Array.isArray(rawSer) ? rawSer : [];

@@ -9,13 +9,6 @@ contextBridge.exposeInMainWorld('electronDesktop', {
             if (typeof callback === 'function') callback(isFs);
         });
     },
-    // Poster disk cache: the main process downloads and stores posters, because the page
-    // (file://) cannot read cross-origin image bytes itself.
-    posterCache: {
-        url: (u) => 'poster://p/?u=' + encodeURIComponent(u),
-        clear: () => ipcRenderer.invoke('poster-clear'),
-        stats: () => ipcRenderer.invoke('poster-stats')
-    },
     // Downloads API for Windows Desktop
     downloads: {
         getAll: () => ipcRenderer.invoke('downloads-get-all'),

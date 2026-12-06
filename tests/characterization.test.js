@@ -2618,7 +2618,7 @@ test('Images loads a poster the viewer can see before one queued off screen', ()
     I.MAX_INFLIGHT_DESKTOP = 1;
     const makeImg = (top) => ({
         _src: '', onerror: null, onload: null,
-        getBoundingClientRect() { return { top: top, bottom: top + 286 }; },
+        getBoundingClientRect() { return { top: top, bottom: top + 286, width: 226, height: 286 }; },
         set src(v) { this._src = v; }, get src() { return this._src; }
     });
 

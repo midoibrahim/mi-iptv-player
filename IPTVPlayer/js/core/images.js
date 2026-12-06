@@ -58,7 +58,7 @@ window.IPTV.Images = {
     _resolved: {},
     _resolvedKeys: [],
     _scheme: {},
-    _stats: { attached: 0, loaded: 0, failed: 0 },
+    _stats: { attached: 0, loaded: 0, failed: 0, requests: 0, panelUrls: 0, constructed: 0, fromDisk: 0 },
 
     _isTv() {
         const P = window.IPTV && window.IPTV.Platform;
@@ -120,13 +120,17 @@ window.IPTV.Images = {
             attached: this._stats.attached,
             loaded: this._stats.loaded,
             failed: this._stats.failed,
+            requests: this._stats.requests,
+            panelUrls: this._stats.panelUrls,
+            constructed: this._stats.constructed,
+            fromDisk: this._stats.fromDisk,
             inflight: this._inflight,
             queued: this._jobs.length
         };
     },
 
     resetStats() {
-        this._stats = { attached: 0, loaded: 0, failed: 0 };
+        this._stats = { attached: 0, loaded: 0, failed: 0, requests: 0, panelUrls: 0, constructed: 0, fromDisk: 0 };
     },
 
     _pageIsSecure() {
@@ -353,8 +357,37 @@ window.IPTV.Images = {
             this._advance(job);
         };
         try { img.src = src; } catch (e) {}
+        this._stats.requests++;
+        // A poster we already have on disk replaces the network image the moment it is read, so
+        // a relaunch paints from disk instead of downloading the same artwork again.
+        const PC = window.IPTV && window.IPTV.PosterCache;
+        if (PC && /^https?:/i.test(src)) {
+            PC.get(src).then((blob) => {
+                if (!blob || !img.isConnected) return;
+                try {
+                    if (img.__diskUrl) URL.revokeObjectURL(img.__diskUrl);
+                    img.__diskUrl = URL.createObjectURL(blob);
+                    this._stats.fromDisk++;
+                    img.src = img.__diskUrl;
+                } catch (e) {}
+            }).catch(() => {});
+        }
         const diag = window.IPTV && window.IPTV.Diag;
         if (diag && diag.setUrl) diag.setUrl(img, src);
+    },
+
+    /** Stores the bytes of a poster that just loaded, honouring the provider's cache headers. */
+    _keepOnDisk(src, img) {
+        const PC = window.IPTV && window.IPTV.PosterCache;
+        if (!PC || !/^https?:/i.test(src) || img.__stored) return;
+        img.__stored = true;
+        if (typeof fetch !== 'function') return;
+        fetch(src, { cache: 'default', credentials: 'omit' }).then((res) => {
+            if (!res || !res.ok) return null;
+            const maxAge = PC.ttlFromHeaders(res.headers);
+            if (maxAge === 0) return null;
+            return res.blob().then((blob) => PC.put(src, blob, maxAge));
+        }).catch(() => {});
     },
 
     /**
@@ -375,6 +408,9 @@ window.IPTV.Images = {
         }
         const src = this._cachedFor(url) || list[0];
         this._stats.attached++;
+        // Where the poster address came from: the panel's own string, or something we built.
+        const raw = String(url == null ? '' : url).trim();
+        if (src === raw) this._stats.panelUrls++; else this._stats.constructed++;
         try { img.referrerPolicy = 'no-referrer'; } catch (e) {}
         img.onload = () => {
             img.onload = null;
@@ -383,6 +419,7 @@ window.IPTV.Images = {
             this._stats.loaded++;
             try { img.style.display = ''; } catch (e) {}
             try { if (img.classList && img.classList.add) img.classList.add('is-loaded'); } catch (e) {}
+            this._keepOnDisk(src, img);
         };
         img.onerror = () => {
             img.onload = null;
@@ -392,8 +429,37 @@ window.IPTV.Images = {
             this.attach(img, url, conn, onFail);
         };
         try { img.src = src; } catch (e) {}
+        this._stats.requests++;
+        // A poster we already have on disk replaces the network image the moment it is read, so
+        // a relaunch paints from disk instead of downloading the same artwork again.
+        const PC = window.IPTV && window.IPTV.PosterCache;
+        if (PC && /^https?:/i.test(src)) {
+            PC.get(src).then((blob) => {
+                if (!blob || !img.isConnected) return;
+                try {
+                    if (img.__diskUrl) URL.revokeObjectURL(img.__diskUrl);
+                    img.__diskUrl = URL.createObjectURL(blob);
+                    this._stats.fromDisk++;
+                    img.src = img.__diskUrl;
+                } catch (e) {}
+            }).catch(() => {});
+        }
         const diag = window.IPTV && window.IPTV.Diag;
         if (diag && diag.setUrl) diag.setUrl(img, src);
+    },
+
+    /** Stores the bytes of a poster that just loaded, honouring the provider's cache headers. */
+    _keepOnDisk(src, img) {
+        const PC = window.IPTV && window.IPTV.PosterCache;
+        if (!PC || !/^https?:/i.test(src) || img.__stored) return;
+        img.__stored = true;
+        if (typeof fetch !== 'function') return;
+        fetch(src, { cache: 'default', credentials: 'omit' }).then((res) => {
+            if (!res || !res.ok) return null;
+            const maxAge = PC.ttlFromHeaders(res.headers);
+            if (maxAge === 0) return null;
+            return res.blob().then((blob) => PC.put(src, blob, maxAge));
+        }).catch(() => {});
     },
 
     /**

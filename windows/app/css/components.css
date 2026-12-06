@@ -1,0 +1,1093 @@
+/* ============================================================
+   IPTV Player — Reusable Component Library
+   10-Foot UI Standards (1920x1080 Native Canvas, High-FPS)
+   >= 20px Minimum Font Size, >= 64px Focusable Target Height
+   Compatible with webOS 3.x (Chromium 38) through Modern CTV
+   ============================================================ */
+
+/* ---- Action Buttons (10-Foot >= 64px Targets) ---- */
+.btn-primary {
+    min-height: 64px;
+    padding: 16px 36px;
+    border: 2px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--text-on-accent);
+    font-size: 22px;
+    line-height: 1.25;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px var(--accent-glow);
+    transition: transform 0.14s ease-out, background 0.14s ease-out, border-color 0.14s ease-out;
+}
+.btn-primary:hover {
+    background: var(--accent-h);
+    border-color: var(--accent-h);
+    color: var(--text-on-accent);
+    transform: translateY(-2px);
+}
+.btn-primary:focus {
+    background: var(--accent);
+    border-color: var(--text-bright);
+    color: var(--text-on-accent);
+    transform: scale(1.04);
+}
+
+.btn-ghost {
+    min-height: 64px;
+    padding: 16px 36px;
+    border: 2px solid var(--border-medium);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    color: var(--text);
+    font-size: 22px;
+    line-height: 1.25;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+    transition: transform 0.14s ease-out, background 0.14s ease-out, border-color 0.14s ease-out;
+}
+.btn-ghost:hover {
+    background: var(--bg-surface-hover);
+    border-color: var(--accent);
+    color: var(--text-bright);
+}
+.btn-ghost:focus {
+    background: var(--bg-surface-active);
+    border-color: var(--border-focus);
+    color: var(--text-bright);
+    transform: scale(1.04);
+}
+
+.btn-danger {
+    min-height: 64px;
+    padding: 14px 32px;
+    border: 2px solid var(--danger-border);
+    border-radius: var(--radius);
+    background: var(--danger-surface);
+    color: var(--danger);
+    font-size: 22px;
+    line-height: 1.25;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+    transition: transform 0.14s ease-out, background 0.14s ease-out, color 0.14s ease-out, border-color 0.14s ease-out;
+}
+.btn-danger:hover,
+.btn-danger:focus {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #FFFFFF;
+    transform: scale(1.04);
+}
+
+.btn-back {
+    min-height: 64px;
+    padding: 14px 30px;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-medium);
+    border-radius: var(--radius);
+    color: var(--text-bright);
+    font-size: 22px;
+    line-height: 1.25;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+    transition: transform 0.14s ease-out, background 0.14s ease-out, border-color 0.14s ease-out;
+}
+.btn-back .btn-icon {
+    margin-right: 12px;
+}
+.btn-back:hover {
+    background: var(--bg-surface-hover);
+    border-color: var(--accent);
+}
+.btn-back:focus {
+    background: var(--bg-surface-active);
+    border-color: var(--border-focus);
+    color: var(--text-bright);
+    transform: scale(1.04);
+}
+
+/* ---- Login & Profile Form Components (10-Foot Full HD Layout) ---- */
+.login-brand {
+    text-align: center;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+}
+.login-logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    background: transparent;
+    border: none;
+    margin-bottom: 4px;
+}
+.login-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+[data-theme="daylight-slate"] .login-logo img,
+[data-theme="daylight-slate"] .nav-brand .brand-img {
+    filter: brightness(0.2) contrast(1.2);
+}
+.login-brand h1 {
+    font-size: 40px;
+    font-weight: 800;
+    color: var(--text-bright);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+}
+.login-subtitle {
+    color: var(--text-dim);
+    font-size: 22px;
+    letter-spacing: 0.01em;
+    margin-top: 4px;
+}
+
+.login-page-view {
+    width: 1920px;
+    height: 1080px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 72px;
+    overflow-y: auto;
+}
+.login-page-view.hidden {
+    display: none !important;
+}
+
+.login-page-header {
+    width: 100%;
+    max-width: 1560px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.login-columns-wrapper {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: center;
+    width: 100%;
+    max-width: 1560px;
+    flex-shrink: 0;
+}
+
+.login-card-container {
+    width: 800px;
+    flex: 1;
+    margin-right: 36px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 26px 36px;
+    box-shadow: var(--shadow-card);
+}
+
+/* Inline Form Validation Alert */
+.form-error-msg {
+    background: var(--danger-surface);
+    border: 2px solid var(--danger-border);
+    color: var(--danger);
+    font-size: 20px;
+    font-weight: 700;
+    padding: 10px 18px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 12px;
+    line-height: 1.3;
+}
+.form-error-msg.hidden {
+    display: none !important;
+}
+
+.remote-setup-card {
+    width: 680px;
+    flex: 1;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 26px 36px;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+}
+
+.remote-card-header h3 {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--text-bright);
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+.remote-card-header p {
+    font-size: 20px;
+    color: var(--text-dim);
+    line-height: 1.45;
+    letter-spacing: 0.01em;
+}
+
+.remote-pill {
+    display: inline-block;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-subtle);
+    border: 1px solid var(--accent-border);
+    padding: 6px 18px;
+    border-radius: var(--radius-full);
+    letter-spacing: 0.4px;
+}
+
+.qrcode-wrapper {
+    padding: 18px;
+    margin: 14px 0;
+    background: #131C2E;
+    border: 2px solid var(--border-medium);
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qrcode-box canvas,
+.qrcode-box img {
+    border-radius: 8px;
+    display: block;
+}
+
+.remote-url-badge {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 14px 22px;
+    width: 100%;
+    margin-bottom: 12px;
+}
+
+.url-label {
+    font-size: 20px;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.url-text {
+    font-size: 22px;
+    color: var(--accent);
+    font-weight: 800;
+    word-break: break-all;
+}
+
+.remote-status-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-dim);
+}
+
+.remote-status-indicator .pulse-dot {
+    width: 12px;
+    height: 12px;
+    margin-right: 12px;
+    background-color: var(--success);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--success);
+}
+
+.login-tabs {
+    display: flex;
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    padding: 6px;
+    width: 100%;
+    margin-bottom: 18px;
+    flex-shrink: 0;
+}
+.login-tab {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 58px;
+    padding: 12px 18px;
+    border: 2px solid transparent;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 21px;
+    line-height: 1.2;
+    font-weight: 700;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s ease-out, color 0.14s ease-out, border-color 0.14s ease-out;
+}
+.login-tab + .login-tab {
+    margin-left: 8px;
+}
+/* Selected login tab (.active): filled accent surface */
+.login-tab.active {
+    background: var(--accent);
+    border-color: transparent;
+    color: var(--text-on-accent);
+    font-weight: 800;
+}
+.login-tab:focus {
+    border-color: var(--border-focus);
+}
+
+.login-form {
+    width: 100%;
+    display: none;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+.login-form.active {
+    display: flex;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+}
+.form-group label {
+    font-size: 20px;
+    line-height: 1.25;
+    color: var(--text-dim);
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+.form-group input {
+    min-height: 64px;
+    padding: 14px 22px;
+    background: var(--bg-input);
+    border: 2px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    color: var(--text-bright);
+    font-size: 22px;
+    line-height: 1.3;
+    transition: border-color 0.14s ease-out, background 0.14s ease-out;
+}
+.form-group input:focus {
+    border-color: var(--border-focus);
+    background: var(--bg-surface-hover);
+}
+.form-group input::placeholder {
+    color: var(--text-muted);
+}
+
+/* ---- Profile Tiles & Delete Confirmation Modal (10-Foot Scale) ---- */
+.profiles-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 1640px;
+    margin-top: 28px;
+}
+
+.profile-card {
+    width: 368px;
+    height: 248px;
+    margin: 16px;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 28px 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.15s ease-out, border-color 0.15s ease-out, background 0.15s ease-out;
+}
+.profile-card:hover {
+    background: var(--bg-surface-hover);
+}
+.profile-card:focus {
+    transform: scale(1.04);
+    background: var(--bg-surface-hover);
+    border-color: var(--border-focus);
+}
+
+.profile-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.profile-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius);
+    background: var(--accent-subtle);
+    border: 1px solid var(--accent-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 34px;
+    color: var(--accent);
+}
+.profile-badge {
+    padding: 6px 16px;
+    background: var(--bg-input);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-full);
+    font-size: 20px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+.btn-delete-profile {
+    background: var(--danger-subtle);
+    border: 2px solid transparent;
+    color: var(--danger);
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    font-size: 22px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.14s ease-out, background 0.14s ease-out, border-color 0.14s ease-out;
+}
+.btn-delete-profile:hover,
+.btn-delete-profile:focus {
+    background: var(--danger);
+    border-color: var(--text-bright);
+    color: #FFFFFF;
+    transform: scale(1.08);
+}
+
+.profile-card-info {
+    display: flex;
+    flex-direction: column;
+}
+.profile-name {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 6px;
+}
+.profile-sub {
+    font-size: 20px;
+    color: var(--text-dim);
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.add-profile-card {
+    width: 368px;
+    height: 248px;
+    margin: 16px;
+    background: var(--bg-surface);
+    border: 2px dashed var(--accent-border);
+    border-radius: var(--radius-lg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.15s ease-out, border-color 0.15s ease-out, background 0.15s ease-out;
+}
+.add-profile-card:hover {
+    background: var(--bg-surface-hover);
+}
+.add-profile-card:focus {
+    transform: scale(1.04);
+    background: var(--bg-surface-hover);
+    border-color: var(--border-focus);
+    border-style: solid;
+}
+.add-profile-icon {
+    width: 72px;
+    height: 72px;
+    margin-bottom: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--accent);
+    color: var(--text-on-accent);
+    font-size: 36px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.add-profile-text {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--text-bright);
+}
+
+/* Profile Delete Confirmation Dialog */
+.confirm-modal-backdrop {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    inset: 0;
+    background: var(--bg-nav-scrim);
+    z-index: 350;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.confirm-modal-backdrop.hidden {
+    display: none !important;
+}
+.confirm-modal-card {
+    width: 680px;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-medium);
+    border-radius: var(--radius-lg);
+    padding: 40px 48px;
+    box-shadow: var(--shadow-card-hover);
+    text-align: center;
+}
+.confirm-modal-title {
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--text-bright);
+    margin-bottom: 14px;
+}
+.confirm-modal-desc {
+    font-size: 22px;
+    color: var(--text-dim);
+    line-height: 1.45;
+    margin-bottom: 32px;
+}
+.confirm-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.confirm-modal-actions > button + button {
+    margin-left: 20px;
+}
+
+/* ============================================================
+   MEDIA CONTENT CARDS (Live 16:9, Movie/Series 2:3) — 10-Foot Scale
+   ============================================================ */
+.card {
+    flex: 0 0 auto;
+    width: 226px;
+    height: 390px;
+    max-height: 390px;
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.08s ease-out;
+    border: 2px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    contain: layout style paint;
+}
+.card:hover {
+    background: var(--bg-card-h);
+    border-color: var(--border-medium);
+}
+.card:focus {
+    transform: scale(1.05);
+    background: var(--bg-card-h);
+    border-color: var(--border-focus);
+    z-index: 8;
+    outline: none;
+}
+
+.card-poster {
+    width: 100%;
+    height: 286px;
+    object-fit: cover;
+    background: var(--bg-surface-hover);
+    flex-shrink: 0;
+    /* Sits over the named tile that is always drawn first: a card shows its title at once and
+       the poster fades in when it arrives, instead of the grid sitting empty. */
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+}
+.card-poster.is-loaded {
+    opacity: 1;
+}
+.card-poster-fallback {
+    width: 100%;
+    height: 286px;
+    flex-shrink: 0;
+    background: var(--bg-surface-hover);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+    color: var(--text-dim);
+}
+.fallback-icon {
+    font-size: 46px;
+    opacity: 0.85;
+    margin-bottom: 12px;
+}
+.fallback-name {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-bright);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.card-info {
+    padding: 12px 16px;
+    min-height: 102px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.card-title {
+    font-size: 21px;
+    line-height: 1.25;
+    font-weight: 700;
+    color: var(--text-bright);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-wrap: break-word;
+}
+.card-sub {
+    font-size: 20px;
+    line-height: 1.25;
+    color: var(--text-muted);
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Landscape Live Channel Card (16:9 Logo Box + Clear Channel Name) */
+.card-live {
+    width: 292px;
+    height: 244px;
+    max-height: 244px;
+}
+.card-live .card-poster {
+    height: 150px;
+    max-height: 150px;
+    object-fit: contain;
+    padding: 16px;
+    background: var(--bg-surface-hover);
+}
+.card-live .card-poster-fallback {
+    height: 150px;
+    max-height: 150px;
+    padding: 16px;
+}
+.card-live .fallback-icon {
+    font-size: 36px;
+    margin-bottom: 6px;
+}
+.card-live .card-info {
+    min-height: 90px;
+    flex: 1;
+    padding: 10px 16px;
+}
+
+/* Continue Watching Card Progress Bar */
+.card-progress-bar {
+    position: absolute;
+    bottom: 102px;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 6px;
+    background: rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+    z-index: 6;
+}
+.card-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-glow);
+    transition: width 0.2s ease-out;
+}
+
+/* Card Badges (Theme-Aware Semantic Surface + Crisp Border) */
+.card-live-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: var(--danger-surface);
+    border: 1.5px solid var(--danger-border);
+    color: var(--danger);
+    font-size: 20px;
+    line-height: 1.1;
+    font-weight: 800;
+    padding: 5px 12px;
+    border-radius: 8px;
+    letter-spacing: 0.5px;
+    z-index: 2;
+}
+.card-hd-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: var(--hd-surface);
+    border: 1.5px solid var(--hd-border);
+    color: var(--hd-text);
+    font-size: 20px;
+    line-height: 1.1;
+    font-weight: 800;
+    padding: 5px 12px;
+    border-radius: 8px;
+    letter-spacing: 0.4px;
+    z-index: 2;
+}
+
+/* Card Favorite Star Button */
+.card-fav-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-medium);
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 5;
+    opacity: 0;
+}
+/* On Live cards, place favorite star at bottom-right of poster so it never overlaps the top-right LIVE badge */
+.card-live .card-fav-btn {
+    top: auto;
+    bottom: 98px;
+    right: 10px;
+}
+
+.card:hover .card-fav-btn,
+.card:focus .card-fav-btn,
+.card.is-favorited .card-fav-btn,
+.card-fav-btn.active {
+    opacity: 1;
+}
+
+.card.is-favorited .card-fav-btn,
+.card-fav-btn.active {
+    color: var(--warning);
+    background: var(--warning-surface);
+    border-color: var(--warning-border);
+}
+
+.card-fav-btn svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+}
+
+/* Series Detail & Hero Favorite Button Active State */
+#series-fav-btn.active,
+#hero-fav.active {
+    background: var(--warning-surface);
+    border-color: var(--warning-border);
+    color: var(--warning);
+}
+
+#series-fav-btn.active .btn-icon svg,
+#hero-fav.active .btn-icon svg {
+    fill: var(--warning);
+}
+
+/* Player OSD Favorite Button */
+#osd-fav.active {
+    color: #FFB020;
+    background: rgba(255, 176, 32, 0.25);
+    border-color: rgba(255, 176, 32, 0.65);
+}
+
+#osd-fav.active svg {
+    fill: #FFB020;
+}
+
+/* ---- Hero Banner (10-Foot Scale, Theme-Aware Scrim) ---- */
+.hero-banner {
+    position: relative;
+    width: 100%;
+    height: 468px;
+    background: var(--bg-hero);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.hero-banner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.hero-gradient {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    inset: 0;
+    background:
+        var(--hero-scrim-h),
+        var(--hero-scrim-v);
+}
+.hero-content {
+    position: absolute;
+    bottom: 48px;
+    left: 56px;
+    max-width: 860px;
+    z-index: 2;
+}
+.hero-title {
+    font-size: 50px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+    line-height: 1.15;
+    color: var(--text-bright);
+}
+.hero-desc {
+    font-size: 24px;
+    color: var(--text-dim);
+    line-height: 1.45;
+    letter-spacing: 0.01em;
+    margin-bottom: 28px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.hero-actions {
+    display: flex;
+    align-items: center;
+}
+.hero-actions > button + button {
+    margin-left: 20px;
+}
+
+/* ---- Horizontal Content Rows (Home Screen) ---- */
+.content-rows {
+    padding: 36px 56px 68px;
+    display: flex;
+    flex-direction: column;
+}
+.content-row {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 46px;
+    flex-shrink: 0;
+}
+.content-row h3 {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--text-bright);
+    margin-bottom: 16px;
+}
+.row-scroll {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 14px 10px 24px;
+}
+.row-scroll > .card + .card {
+    margin-left: 24px;
+}
+.row-scroll::-webkit-scrollbar {
+    height: 6px;
+}
+.row-scroll::-webkit-scrollbar-thumb {
+    background: var(--border-medium);
+    border-radius: 3px;
+}
+
+/* ---- Loading Overlay & Toast ---- */
+.overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    inset: 0;
+    background: var(--bg-overlay);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 300;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease-out;
+}
+.overlay.visible {
+    opacity: 1;
+    visibility: visible;
+}
+.loader {
+    text-align: center;
+}
+.spinner {
+    width: 68px;
+    height: 68px;
+    border: 5px solid var(--border-subtle);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 22px;
+}
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+#loading-text {
+    font-size: 26px;
+    color: var(--text-bright);
+    font-weight: 700;
+}
+
+.toast {
+    position: fixed;
+    bottom: 56px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--bg-surface);
+    border: 2px solid var(--accent-border);
+    color: var(--text-bright);
+    padding: 20px 44px;
+    border-radius: var(--radius);
+    font-size: 24px;
+    font-weight: 700;
+    z-index: 400;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s ease-out, transform 0.16s ease-out;
+    box-shadow: var(--shadow-card-hover);
+}
+.toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* ============================================================
+   LINEICONS SVG ICONOGRAPHY STYLES (10-Foot Scale)
+   ============================================================ */
+.btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 12px;
+}
+.btn-icon svg {
+    width: 24px;
+    height: 24px;
+    display: block;
+    fill: currentColor;
+}
+.login-logo svg {
+    width: 48px;
+    height: 48px;
+    display: block;
+    fill: var(--text-bright);
+}
+.profile-icon .profile-svg {
+    width: 34px;
+    height: 34px;
+    display: block;
+    fill: currentColor;
+}
+.btn-delete-profile .delete-svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+    fill: currentColor;
+}
+.add-profile-icon .add-profile-svg {
+    width: 34px;
+    height: 34px;
+    display: block;
+    fill: currentColor;
+}
+.card-fallback-svg {
+    width: 56px;
+    height: 56px;
+    display: block;
+    margin: 0 auto 12px;
+    fill: var(--text-dim);
+}
+.card-fav-svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+    fill: currentColor;
+}
+.ep-play-svg {
+    width: 28px;
+    height: 28px;
+    display: block;
+    fill: #FFFFFF;
+}

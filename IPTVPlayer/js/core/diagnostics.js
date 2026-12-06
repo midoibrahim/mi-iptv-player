@@ -13,6 +13,8 @@ window.IPTV.Diag = {
     firstScreenMs: null,
     _cards: 0,
     _timer: null,
+    _failures: [],
+    _cache: null,
 
     init() {
         const self = this;
@@ -22,6 +24,10 @@ window.IPTV.Diag = {
             if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
                 e.preventDefault();
                 self.toggle();
+            }
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'X' || e.key === 'x')) {
+                e.preventDefault();
+                self.clearCache();
             }
         }, true);
         let zeros = 0;
@@ -40,7 +46,7 @@ window.IPTV.Diag = {
         this.shown = !this.shown;
         if (!this.el) this._build();
         if (this.el) this.el.style.display = this.shown ? 'block' : 'none';
-        if (this.shown) this.render();
+        if (this.shown) { this._refreshCache().then(() => this.render()); this.render(); }
     },
 
     _build() {
@@ -53,6 +59,43 @@ window.IPTV.Diag = {
             'text-shadow:none;direction:ltr;text-align:left';
         document.body.appendChild(el);
         this.el = el;
+    },
+
+    /** Remembers the last few posters that failed, so the overlay can name them. */
+    noteFailure(src) {
+        try {
+            const name = String(src || '').replace(/^poster:.*u=/, '');
+            this._failures.push(name.slice(0, 110));
+            if (this._failures.length > 3) this._failures.shift();
+        } catch (e) {}
+    },
+
+    async clearCache() {
+        const desk = window.electronDesktop && window.electronDesktop.posterCache;
+        if (desk && typeof desk.clear === 'function') {
+            this._cache = await desk.clear();
+            this.shown = true;
+            if (!this.el) this._build();
+            if (this.el) this.el.style.display = 'block';
+            this.render();
+        }
+    },
+
+    async _refreshCache() {
+        const desk = window.electronDesktop && window.electronDesktop.posterCache;
+        if (!desk || typeof desk.stats !== 'function') return;
+        try { this._cache = await desk.stats(); } catch (e) {}
+    },
+
+    _playback() {
+        try {
+            const v = document.querySelector('video');
+            if (!v) return 'no video element';
+            let host = '';
+            try { host = new URL(v.currentSrc || v.src || '').host; } catch (e) { host = ''; }
+            const err = v.error ? ('error ' + v.error.code) : 'no error';
+            return 'ready ' + v.readyState + ', ' + err + (host ? ', ' + host : '');
+        } catch (e) { return 'unknown'; }
     },
 
     _cardsNow() {
@@ -120,7 +163,10 @@ window.IPTV.Diag = {
             'painted from disk  : ' + (s.fromDisk || 0),
             'first screen full* : ' + (this.firstScreenMs === null ? 'not yet' : this.firstScreenMs + ' ms'),
             'first 3 posters    :',
-            sizes
+            sizes,
+            'disk cache         : ' + (this._cache ? (this._cache.count + ' posters, ' + Math.round((this._cache.bytes || 0) / 1048576) + ' MB') : (window.electronDesktop ? 'reading...' : 'browser HTTP cache only')),
+            'last failed poster : ' + (this._failures.length ? this._failures[this._failures.length - 1] : 'none'),
+            'playback           : ' + this._playback()
         ];
         this.el.textContent = lines.join('\n');
     }

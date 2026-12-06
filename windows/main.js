@@ -1,4 +1,5 @@
-const { app, BrowserWindow, Menu, ipcMain, powerMonitor } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, powerMonitor, protocol } = require('electron');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -18,6 +19,82 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+
+protocol.registerSchemesAsPrivileged([{
+    scheme: 'poster',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: true, stream: true }
+}]);
+
+// ---- Poster disk cache ----------------------------------------------------------------
+// The renderer runs from file://, so it cannot read cross-origin image bytes (most IPTV
+// panels send no CORS headers). The main process downloads a poster once, keeps it under
+// userData/posters and serves it to the page afterwards. Cache-Control decides the lifetime;
+// a no-store / no-cache answer is served but not kept.
+const POSTER_DIR = () => path.join(app.getPath('userData'), 'posters');
+const POSTER_DEFAULT_TTL = 7 * 24 * 3600 * 1000;
+
+function posterFile(url) {
+    const h = crypto.createHash('sha1').update(url).digest('hex');
+    return path.join(POSTER_DIR(), h);
+}
+
+function posterMaxAge(file) {
+    try {
+        const meta = JSON.parse(fs.readFileSync(file + '.json', 'utf8'));
+        if (meta && typeof meta.maxAge === 'number') return meta.maxAge;
+    } catch (e) {}
+    return POSTER_DEFAULT_TTL;
+}
+
+function registerPosterProtocol() {
+    protocol.handle('poster', async (request) => {
+        let target = '';
+        try { target = new URL(request.url).searchParams.get('u') || ''; } catch (e) { target = ''; }
+        if (!/^https?:\/\//i.test(target)) return new Response('bad url', { status: 400 });
+        const file = posterFile(target);
+        try {
+            const st = fs.statSync(file);
+            const ttl = posterMaxAge(file);
+            if (ttl > 0 && (Date.now() - st.mtimeMs) < ttl) {
+                const type = fs.existsSync(file + '.type') ? fs.readFileSync(file + '.type', 'utf8') : 'image/jpeg';
+                return new Response(fs.readFileSync(file), { headers: { 'Content-Type': type } });
+            }
+        } catch (e) {}
+        try {
+            const res = await fetch(target, { headers: { 'User-Agent': 'MI-IPTV-Player' } });
+            if (!res.ok) return new Response('upstream ' + res.status, { status: 502 });
+            const cc = res.headers.get('cache-control') || '';
+            let ttl = POSTER_DEFAULT_TTL;
+            const m = /max-age\s*=\s*(\d+)/i.exec(cc);
+            if (/no-store|no-cache/i.test(cc)) ttl = 0;
+            else if (m) ttl = parseInt(m[1], 10) * 1000;
+            const buf = Buffer.from(await res.arrayBuffer());
+            if (ttl > 0) {
+                try {
+                    fs.mkdirSync(POSTER_DIR(), { recursive: true });
+                    fs.writeFileSync(file, buf);
+                    fs.writeFileSync(file + '.json', JSON.stringify({ maxAge: ttl, at: Date.now() }));
+                    fs.writeFileSync(file + '.type', res.headers.get('content-type') || 'image/jpeg');
+                } catch (e) { console.warn('[poster] store failed:', e.message); }
+            }
+            return new Response(buf, { headers: { 'Content-Type': res.headers.get('content-type') || 'image/jpeg' } });
+        } catch (e) {
+            return new Response('fetch failed: ' + e.message, { status: 502 });
+        }
+    });
+}
+
+function posterCacheStats() {
+    try {
+        const dir = POSTER_DIR();
+        const files = fs.readdirSync(dir).filter((f) => !f.endsWith('.json') && !f.endsWith('.type'));
+        let bytes = 0;
+        files.forEach((f) => { try { bytes += fs.statSync(path.join(dir, f)).size; } catch (e) {} });
+        return { dir, count: files.length, bytes };
+    } catch (e) {
+        return { dir: POSTER_DIR(), count: 0, bytes: 0 };
+    }
+}
 
 const PORT = 8089;
 let mainWindow = null;
@@ -47,6 +124,15 @@ function startCompanionServer() {
     companionServer.listen(PORT, '0.0.0.0', () => {
         const ip = handler.getLanIp();
         console.log(`[CompanionServer] Running at http://${ip}:${PORT}/setup.html?t=${handler.getSetupToken()}`);
+    });
+}
+
+function wirePosterCache() {
+    registerPosterProtocol();
+    ipcMain.handle('poster-stats', () => posterCacheStats());
+    ipcMain.handle('poster-clear', () => {
+        try { fs.rmSync(POSTER_DIR(), { recursive: true, force: true }); } catch (e) {}
+        return posterCacheStats();
     });
 }
 
@@ -305,6 +391,7 @@ function setupIpcHandlers() {
 }
 
 app.whenReady().then(() => {
+    wirePosterCache();
     setupIpcHandlers();
     startCompanionServer();
     createWindow();

@@ -39,11 +39,6 @@ class IPTVApp {
             window.IPTV.Platform.init();
         }
         window.IPTV.ThemeManager.init();
-        // The About row reads the one version constant; index.html never hardcodes a number.
-        try {
-            const verEl = document.getElementById('app-version');
-            if (verEl) verEl.textContent = (window.IPTV && window.IPTV.VERSION) || '-';
-        } catch (e) {}
         if (this.store) {
             this.store.init();
         }

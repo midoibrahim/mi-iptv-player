@@ -505,6 +505,7 @@ window.IPTV.BrowseView = class {
             container.appendChild(stage);
             this._gridStage = stage;
             this._mountedCards.clear();
+            if (window.IPTV.Card && window.IPTV.Card.clearPosterPool) window.IPTV.Card.clearPosterPool();
             this._winStartRow = -1;
             this._winEndRow = -1;
             force = true;
@@ -538,10 +539,18 @@ window.IPTV.BrowseView = class {
             for (const [idx, card] of this._mountedCards.entries()) {
                 if (idx < startIdx || idx > endIdx) {
                     if (card._img) {
-                        if (window.IPTV.Images && window.IPTV.Images.cancel) window.IPTV.Images.cancel(card._img);
-                        card._img.onerror = null;
-                        if (typeof card._img.removeAttribute === 'function') {
-                            card._img.removeAttribute('src');
+                        // A poster that has already loaded is kept, not dropped: scrolling back
+                        // must show it instantly instead of asking the panel again.
+                        const url = (card._item && (card._item.poster || card._item.logo)) || '';
+                        const parked = window.IPTV.Card && window.IPTV.Card._parkPoster
+                            ? window.IPTV.Card._parkPoster(card._img, url)
+                            : false;
+                        if (!parked) {
+                            if (window.IPTV.Images && window.IPTV.Images.cancel) window.IPTV.Images.cancel(card._img);
+                            card._img.onerror = null;
+                            if (typeof card._img.removeAttribute === 'function') {
+                                card._img.removeAttribute('src');
+                            }
                         }
                     }
                     if (card.parentNode === stage) {
@@ -573,6 +582,11 @@ window.IPTV.BrowseView = class {
                 stage.appendChild(appendFrag);
             }
         } else {
+            for (const [, card] of this._mountedCards.entries()) {
+                if (card._img && window.IPTV.Card && window.IPTV.Card._parkPoster) {
+                    window.IPTV.Card._parkPoster(card._img, (card._item && (card._item.poster || card._item.logo)) || '');
+                }
+            }
             stage.innerHTML = '';
             this._mountedCards.clear();
             const frag = document.createDocumentFragment();

@@ -32,16 +32,18 @@ window.IPTV.Images = {
     // One retry was not enough: a panel that refuses the first burst (a connection limit, a
     // moment of load) then answers normally, and those cards stayed blank for good.
     MAX_PASSES: 3,
-    // A host that accepts the connection and then never answers used to hold the image, and its
-    // slot, forever. Short deadlines matter more than generous ones here: a poster is
-    // decoration, and a stuck request is worse than a missing one.
-    DEADLINE_MS_DESKTOP: 5000,
-    DEADLINE_MS_TV: 7000,
-    // How many posters may be requested at once. Six is what a browser opens per host anyway,
-    // so asking for more only queues requests behind its own limit - and a provider that counts
-    // connections answers the overflow with an error, which is what emptied the grid.
-    MAX_INFLIGHT_DESKTOP: 6,
-    MAX_INFLIGHT_TV: 4,
+    // The first attempt at a poster gets a long deadline: a slow host that is actually sending
+    // must be allowed to finish. Only a retry after a failure gets a short one.
+    DEADLINE_MS_DESKTOP: 20000,
+    DEADLINE_MS_TV: 25000,
+    RETRY_DEADLINE_MS: 6000,
+    // How many posters may be requested at once. Eight is above what a browser opens per host
+    // (six), so the queue never becomes the bottleneck; the panel's own limit still rules.
+    MAX_INFLIGHT_DESKTOP: 8,
+    MAX_INFLIGHT_TV: 6,
+    // The cap may fall when a panel refuses requests, but never below this: a low cap turns the
+    // grid into one poster at a time, which is slower than the burst it was protecting against.
+    MIN_INFLIGHT: 4,
     // Remembered results: the URL that worked for a poster, and the scheme that worked for a
     // panel host. Small on purpose - TVs have little memory to spare.
     CACHE_LIMIT: 240,
@@ -67,8 +69,11 @@ window.IPTV.Images = {
         }
     },
 
-    deadlineMs() {
-        return this._isTv() ? this.DEADLINE_MS_TV : this.DEADLINE_MS_DESKTOP;
+    /** The first attempt at a poster is patient; a retry after a failure is not. */
+    deadlineMs(job) {
+        const first = !job || !job.index;
+        if (first) return this._isTv() ? this.DEADLINE_MS_TV : this.DEADLINE_MS_DESKTOP;
+        return this.RETRY_DEADLINE_MS;
     },
 
     maxInflight() {
@@ -87,7 +92,7 @@ window.IPTV.Images = {
         if (ok) {
             this._errors = 0;
             this._okRun++;
-            if (this._okRun >= 6) {
+            if (this._okRun >= 4) {
                 this._okRun = 0;
                 if (this._limit < max) this._limit++;
             }
@@ -95,9 +100,9 @@ window.IPTV.Images = {
         }
         this._okRun = 0;
         this._errors++;
-        if (this._errors >= 4) {
+        if (this._errors >= 6) {
             this._errors = 0;
-            this._limit = Math.max(1, Math.floor(this.limit() * 3 / 4));
+            this._limit = Math.max(Math.min(this.MIN_INFLIGHT, max), this.limit() - 1);
         }
     },
 
@@ -160,10 +165,12 @@ window.IPTV.Images = {
 
     /**
      * Ordered list of URLs to try for one artwork reference, best first.
-     * 1. the same URL with https when the app itself runs from a secure origin,
-     * 2. the URL exactly as the provider gave it,
-     * 3. the same path on the panel host, for panels that hand out a CDN host the TV cannot reach.
-     * A scheme that already worked for this host is tried first next time.
+     *
+     * The first entry is the one that gets used almost always: the URL as the provider gave it,
+     * or the scheme that already worked for that host. Everything after it exists only for the
+     * case where that first attempt fails - the same path on the panel host, and the other
+     * scheme. Guessing https up front on a plain-http panel cost a failed request per poster and
+     * is what made a slow grid crawl.
      */
     candidates(url, conn) {
         const out = [];
@@ -176,7 +183,8 @@ window.IPTV.Images = {
 
         const base = this._panelBase(conn);
         const panelOrigin = this._origin(base);
-        const secure = this._pageIsSecure() || /^https:/i.test(panelOrigin);
+        const panelHttps = /^https:/i.test(panelOrigin);
+        const secure = this._pageIsSecure() || panelHttps;
 
         if (/^\/\//.test(raw)) {
             raw = (secure ? 'https:' : 'http:') + raw;
@@ -187,25 +195,17 @@ window.IPTV.Images = {
         }
         if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) return out;
 
-        // A remembered working scheme for this host skips the guesswork.
         const known = this._scheme[this._origin(raw)];
-        const pageHttps = (() => {
-            try { return ((window.location && window.location.protocol) || '') === 'https:'; } catch (e) { return false; }
-        })();
-        if (known === 'http' && !pageHttps) {
-            // Plain http is what this host answers on: do not spend a deadline on the https guess.
-            push(raw.replace(/^https:/i, 'http:'));
-        } else if (known === 'https') {
-            push(raw.replace(/^http:/i, 'https:'));
-        } else if (secure && /^http:\/\//i.test(raw)) {
-            push(raw.replace(/^http:/i, 'https:'));
-        }
+        if (known === 'https') push(raw.replace(/^http:/i, 'https:'));
+        else if (known === 'http') push(raw.replace(/^https:/i, 'http:'));
+        else if (panelHttps && /^http:\/\//i.test(raw)) push(raw.replace(/^http:/i, 'https:'));
         push(raw);
 
         if (panelOrigin && panelOrigin !== this._origin(raw)) {
             const p = this._path(raw);
             if (p) push(panelOrigin + p);
         }
+        if (/^http:\/\//i.test(raw) && !panelHttps) push(raw.replace(/^http:/i, 'https:'));
         return out;
     },
 
@@ -337,7 +337,7 @@ window.IPTV.Images = {
         job.timer = setTimeout(() => {
             if (!release(false)) return;
             this._advance(job);
-        }, this.deadlineMs());
+        }, this.deadlineMs(job));
 
         img.onload = () => {
             if (!release(true)) return;

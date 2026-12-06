@@ -2441,6 +2441,7 @@ test('Images.attach times a silent poster out and tries the next candidate', asy
     const I = env.window.IPTV.Images;
     // Short deadlines keep the test quick; the shipped values are 8s desktop / 10s TV.
     I.DEADLINE_MS_DESKTOP = 10;
+    I.RETRY_DEADLINE_MS = 10;
     I.RETRY_DELAY_MS = 5;
     const conn = { server: 'http://panel.example.com:8080' };
 
@@ -2455,13 +2456,13 @@ test('Images.attach times a silent poster out and tries the next candidate', asy
         get src() { return tried[tried.length - 1] || ''; }
     };
     I.attach(silent, 'http://panel.example.com:8080/images/a.jpg', conn, () => { failed++; });
-    assert.equal(tried[0], 'https://panel.example.com:8080/images/a.jpg', 'the https candidate is tried first');
+    assert.equal(tried[0], 'http://panel.example.com:8080/images/a.jpg', 'the provider URL is tried first, with no https guess');
 
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.deepEqual(tried.slice(0, 2), [
-        'https://panel.example.com:8080/images/a.jpg',
-        'http://panel.example.com:8080/images/a.jpg'
-    ], 'each silent candidate is abandoned at its deadline and the next one is tried');
+        'http://panel.example.com:8080/images/a.jpg',
+        'https://panel.example.com:8080/images/a.jpg'
+    ], 'a silent first attempt is abandoned at its deadline and the next candidate is tried');
     assert.equal(failed, 1, 'the ladder ends in exactly one fallback, after its single retry');
 });
 
@@ -2567,11 +2568,9 @@ test('Images remembers the URL that worked and tries it first next time', () => 
         set src(v) { this._src = v; }, get src() { return this._src; }
     });
 
-    // The https guess is tried first on a plain-http poster, and it fails here.
+    // The provider URL is tried first, with no https guess to waste a request on.
     const a = makeImg();
     I.attach(a, 'http://panel.example.com:8080/images/a.jpg', conn, () => {});
-    assert.equal(a.src, 'https://panel.example.com:8080/images/a.jpg');
-    a.onerror();
     assert.equal(a.src, 'http://panel.example.com:8080/images/a.jpg');
     a.onload();
 

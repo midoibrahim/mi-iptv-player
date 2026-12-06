@@ -9,6 +9,12 @@ window.IPTV = window.IPTV || {};
 window.IPTV.Card = {
     _iconCache: {},
     _iconNodeCache: {},
+    // Posters that have already loaded, kept as the decoded <img> itself. A card that comes back
+    // after a scroll re-uses the element instead of asking the panel again: the browser has the
+    // bytes and the decode, so it paints immediately even when the server sends no cache headers.
+    _posterPool: {},
+    _poolKeys: [],
+    POSTER_POOL_LIMIT: 400,
     _lazyQueue: [],
     _lazyTimer: null,
     _immediateQuota: 16,
@@ -62,6 +68,36 @@ window.IPTV.Card = {
             return;
         }
         img.src = src;
+    },
+
+    /** An already-loaded poster element for this URL, if we still have it. */
+    _takePooled(url) {
+        const hit = this._posterPool[url];
+        if (!hit) return null;
+        delete this._posterPool[url];
+        const at = this._poolKeys.indexOf(url);
+        if (at !== -1) this._poolKeys.splice(at, 1);
+        return hit;
+    },
+
+    /** Keeps a loaded poster for the next time this card is built. */
+    _parkPoster(img, url) {
+        if (!img || !url) return false;
+        if (!(img.naturalWidth > 0)) return false;
+        try { img.onload = null; img.onerror = null; } catch (e) {}
+        if (!this._posterPool[url]) this._poolKeys.push(url);
+        this._posterPool[url] = img;
+        while (this._poolKeys.length > this.POSTER_POOL_LIMIT) {
+            const old = this._poolKeys.shift();
+            delete this._posterPool[old];
+        }
+        return true;
+    },
+
+    /** Drops the pool: called when the grid switches section or category. */
+    clearPosterPool() {
+        this._posterPool = {};
+        this._poolKeys.length = 0;
     },
 
     _scheduleLazyImg(img, src) {
@@ -151,21 +187,29 @@ window.IPTV.Card = {
         };
 
         if (posterSrc) {
-            const img = document.createElement('img');
-            img.className = 'card-poster';
-            img.alt = '';
-            img.decoding = 'async';
+            const pooled = this._takePooled(posterSrc);
             // The named tile is drawn underneath every poster, so a card is never an empty
-            // rectangle while its poster is queued or slow. A poster that never arrives just
-            // leaves the tile showing.
+            // rectangle while its poster is queued or slow.
             card.appendChild(createFallback());
-            img._posterFail = function() {
-                try { img.style.display = 'none'; } catch (e) {}
-            };
-            img.onerror = img._posterFail;
-            card.appendChild(img);
-            card._img = img;
-            this._scheduleLazyImg(img, posterSrc);
+            if (pooled) {
+                // Already downloaded and decoded: put it straight back, no request at all.
+                pooled.style.display = '';
+                pooled.className = 'card-poster is-loaded';
+                card.appendChild(pooled);
+                card._img = pooled;
+            } else {
+                const img = document.createElement('img');
+                img.className = 'card-poster';
+                img.alt = '';
+                img.decoding = 'async';
+                img._posterFail = function() {
+                    try { img.style.display = 'none'; } catch (e) {}
+                };
+                img.onerror = img._posterFail;
+                card.appendChild(img);
+                card._img = img;
+                this._scheduleLazyImg(img, posterSrc);
+            }
         } else {
             card.appendChild(createFallback());
         }

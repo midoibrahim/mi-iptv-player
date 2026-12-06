@@ -654,6 +654,16 @@
     object-fit: cover;
     background: var(--bg-surface-hover);
     flex-shrink: 0;
+    /* Sits over the named tile that is always drawn first: a card shows its title at once and
+       the poster fades in when it arrives, instead of the grid sitting empty. */
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+}
+.card-poster.is-loaded {
+    opacity: 1;
 }
 .card-poster-fallback {
     width: 100%;

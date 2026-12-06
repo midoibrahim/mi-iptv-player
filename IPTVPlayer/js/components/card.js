@@ -82,16 +82,15 @@ window.IPTV.Card = {
             return;
         }
 
-        // Remaining TV cards stagger LIFO (newest visible cards load first!). A queued card is
-        // always assigned in the end: dropping it because it was not in the document yet left
-        // posters permanently blank on slow grids.
+        // Remaining TV cards queue for a poster slot, oldest first: the artwork queue in
+        // js/core/images.js then prefers whatever is actually on screen.
         img.dataset.src = src;
         this._lazyQueue.push(img);
         if (!this._lazyTimer) {
             const pump = () => {
                 let loaded = 0;
                 while (this._lazyQueue.length > 0 && loaded < 8) {
-                    const nextImg = this._lazyQueue.pop();
+                    const nextImg = this._lazyQueue.shift();
                     if (!nextImg || !nextImg.dataset || !nextImg.dataset.src) continue;
                     const nextSrc = nextImg.dataset.src;
                     delete nextImg.dataset.src;
@@ -156,23 +155,12 @@ window.IPTV.Card = {
             img.className = 'card-poster';
             img.alt = '';
             img.decoding = 'async';
-            // Replace the poster with a named tile. replaceWith is missing on some TV engines,
-            // where the old handler threw and left a broken image in place.
+            // The named tile is drawn underneath every poster, so a card is never an empty
+            // rectangle while its poster is queued or slow. A poster that never arrives just
+            // leaves the tile showing.
+            card.appendChild(createFallback());
             img._posterFail = function() {
-                const fallback = createFallback();
-                try {
-                    if (typeof img.replaceWith === 'function') {
-                        img.replaceWith(fallback);
-                        return;
-                    }
-                } catch (e) {}
-                try {
-                    if (img.parentNode) {
-                        img.parentNode.replaceChild(fallback, img);
-                        return;
-                    }
-                    img.style.display = 'none';
-                } catch (e) {}
+                try { img.style.display = 'none'; } catch (e) {}
             };
             img.onerror = img._posterFail;
             card.appendChild(img);

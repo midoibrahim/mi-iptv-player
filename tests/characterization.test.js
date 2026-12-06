@@ -2413,7 +2413,8 @@ test('Images.attach walks the artwork ladder and reports failure once', async ()
     assert.equal(img.src, 'http://panel.example.com:8443/images/a.jpg');
     assert.equal(failed, 0, 'the ladder is not exhausted yet');
 
-    // Every candidate failing ends in one fallback call, after one delayed retry of the ladder.
+    // Every candidate failing ends in exactly one fallback call, after the ladder has been
+    // retried with a growing delay (MAX_PASSES walks in total).
     I.RETRY_DELAY_MS = 5;
     const dead = makeImg();
     let deadFailed = 0;
@@ -2421,10 +2422,12 @@ test('Images.attach walks the artwork ladder and reports failure once', async ()
     assert.equal(dead.src, 'https://only.example.net/z.jpg');
     dead.onerror();
     assert.equal(deadFailed, 0, 'the retry has not happened yet');
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    assert.equal(dead.src, 'https://only.example.net/z.jpg', 'the ladder is retried once');
-    dead.onerror();
-    assert.equal(deadFailed, 1, 'the card falls back once');
+    for (let i = 0; i < 20 && deadFailed === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        if (deadFailed === 0 && dead.onerror) dead.onerror();
+    }
+    assert.equal(deadFailed, 1, 'the card falls back exactly once');
+    assert.ok(I._stats.failed >= 1);
 
     // No usable URL at all falls back immediately.
     let emptyFailed = 0;
@@ -2552,4 +2555,82 @@ test('the repository carries no Windows reserved device names', () => {
     };
     walk(ROOT, '');
     assert.deepEqual(found, [], 'reserved device names break a Windows checkout: ' + found.join(', '));
+});
+
+test('Images remembers the URL that worked and tries it first next time', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+    const conn = { server: 'http://panel.example.com:8080' };
+    const makeImg = () => ({
+        _src: '', onerror: null, onload: null,
+        set src(v) { this._src = v; }, get src() { return this._src; }
+    });
+
+    // The https guess is tried first on a plain-http poster, and it fails here.
+    const a = makeImg();
+    I.attach(a, 'http://panel.example.com:8080/images/a.jpg', conn, () => {});
+    assert.equal(a.src, 'https://panel.example.com:8080/images/a.jpg');
+    a.onerror();
+    assert.equal(a.src, 'http://panel.example.com:8080/images/a.jpg');
+    a.onload();
+
+    // The next poster on that host goes straight to the scheme that worked: no wasted attempt.
+    const b = makeImg();
+    I.attach(b, 'http://panel.example.com:8080/images/b.jpg', conn, () => {});
+    assert.equal(b.src, 'http://panel.example.com:8080/images/b.jpg', 'the working scheme is tried first');
+
+    // The same poster URL again reuses the URL that worked for it.
+    const c = makeImg();
+    I.attach(c, 'http://panel.example.com:8080/images/a.jpg', conn, () => {});
+    assert.equal(c.src, 'http://panel.example.com:8080/images/a.jpg');
+});
+
+test('Images.cancel frees a poster slot for the next one waiting', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+    I.MAX_INFLIGHT_DESKTOP = 1;
+    const makeImg = () => ({
+        _src: '', onerror: null, onload: null,
+        set src(v) { this._src = v; }, get src() { return this._src; }
+    });
+
+    const a = makeImg();
+    const b = makeImg();
+    I.attach(a, 'https://cdn.example.net/1.jpg', { server: '' }, () => {});
+    I.attach(b, 'https://cdn.example.net/2.jpg', { server: '' }, () => {});
+    assert.equal(I.inflight(), 1);
+    assert.equal(b.src, '', 'the second poster waits');
+
+    // A card that scrolled out must not keep the slot: the waiting poster starts at once.
+    I.cancel(a);
+    assert.equal(b.src, 'https://cdn.example.net/2.jpg');
+    assert.equal(I.inflight(), 1);
+    b.onload();
+    assert.equal(I.inflight(), 0);
+});
+
+test('Images loads a poster the viewer can see before one queued off screen', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+    I.MAX_INFLIGHT_DESKTOP = 1;
+    const makeImg = (top) => ({
+        _src: '', onerror: null, onload: null,
+        getBoundingClientRect() { return { top: top, bottom: top + 286 }; },
+        set src(v) { this._src = v; }, get src() { return this._src; }
+    });
+
+    const running = makeImg(0);
+    const offscreen = makeImg(9000);
+    const visible = makeImg(120);
+    I.attach(running, 'https://cdn.example.net/1.jpg', { server: '' }, () => {});
+    I.attach(offscreen, 'https://cdn.example.net/2.jpg', { server: '' }, () => {});
+    I.attach(visible, 'https://cdn.example.net/3.jpg', { server: '' }, () => {});
+    assert.equal(offscreen.src, '');
+
+    running.onload();
+    assert.equal(visible.src, 'https://cdn.example.net/3.jpg', 'the visible poster jumps the queue');
+    assert.equal(offscreen.src, '', 'the off-screen poster keeps waiting');
 });

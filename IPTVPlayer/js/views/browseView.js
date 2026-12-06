@@ -538,6 +538,7 @@ window.IPTV.BrowseView = class {
             for (const [idx, card] of this._mountedCards.entries()) {
                 if (idx < startIdx || idx > endIdx) {
                     if (card._img) {
+                        if (window.IPTV.Images && window.IPTV.Images.cancel) window.IPTV.Images.cancel(card._img);
                         card._img.onerror = null;
                         if (typeof card._img.removeAttribute === 'function') {
                             card._img.removeAttribute('src');

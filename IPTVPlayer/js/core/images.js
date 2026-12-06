@@ -1,13 +1,26 @@
 /* ============================================================
-   IPTV Player - Artwork URL resolution
+   IPTV Player - Artwork loading
+
    Poster, logo and episode-thumbnail URLs come straight from the
    provider and are not always usable as they arrive: relative
    paths, protocol-relative paths, padding whitespace, a plain
-   http host while the panel and the packaged app are secure.
-   Every image therefore gets a short ladder of candidate URLs
-   instead of one src, and a card that runs out of candidates
-   falls back to a tile with the item's name instead of staying
-   blank.
+   http host while the packaged app runs from a secure origin.
+
+   Rules that keep a weak panel usable:
+
+   * Few requests at a time. A provider that dies under a burst of
+     image requests showed an empty grid: every poster failed and
+     the whole screen stayed blank. Only a handful of posters are
+     in flight; the rest wait their turn.
+   * Visible first. When a slot frees up, the next poster to load
+     is one the viewer can actually see, not one queued earlier
+     from a row that has already scrolled away.
+   * Remember what worked. The winning URL for a poster, and the
+     scheme that worked for a panel host, are remembered, so the
+     second grid does not repeat the same failed attempts.
+   * Fail fast, retry once. Each candidate gets a deadline and a
+     single retry; a card that runs out falls back to a tile with
+     the item's name instead of staying blank.
    ============================================================ */
 
 window.IPTV = window.IPTV || {};
@@ -15,19 +28,35 @@ window.IPTV = window.IPTV || {};
 window.IPTV.Images = {
     MAX_CANDIDATES: 4,
     RETRY_DELAY_MS: 1200,
-    // A poster request has no browser-level deadline: a host that accepts the connection and
-    // then never answers used to hold the image, and its slot, forever. The card stayed blank,
-    // the ladder never advanced and no fallback tile ever appeared. Time each candidate out and
-    // move on. TVs get longer: their JS engine and network stack are slower than a desktop's.
-    DEADLINE_MS_DESKTOP: 8000,
-    DEADLINE_MS_TV: 10000,
-    // Posters are decoration: they must never crowd out the catalog or a playing stream. Cap how
-    // many are in flight at once and queue the rest.
-    MAX_INFLIGHT_DESKTOP: 12,
-    MAX_INFLIGHT_TV: 6,
+    // How many times the whole ladder may be walked before a card gives up and keeps its tile.
+    // One retry was not enough: a panel that refuses the first burst (a connection limit, a
+    // moment of load) then answers normally, and those cards stayed blank for good.
+    MAX_PASSES: 3,
+    // A host that accepts the connection and then never answers used to hold the image, and its
+    // slot, forever. Short deadlines matter more than generous ones here: a poster is
+    // decoration, and a stuck request is worse than a missing one.
+    DEADLINE_MS_DESKTOP: 5000,
+    DEADLINE_MS_TV: 7000,
+    // How many posters may be requested at once. Six is what a browser opens per host anyway,
+    // so asking for more only queues requests behind its own limit - and a provider that counts
+    // connections answers the overflow with an error, which is what emptied the grid.
+    MAX_INFLIGHT_DESKTOP: 6,
+    MAX_INFLIGHT_TV: 4,
+    // Remembered results: the URL that worked for a poster, and the scheme that worked for a
+    // panel host. Small on purpose - TVs have little memory to spare.
+    CACHE_LIMIT: 240,
 
     _inflight: 0,
-    _waiters: [],
+    // Effective cap. It drops when the panel starts refusing requests and recovers slowly, so a
+    // provider that cannot take the burst ends up with a steady trickle instead of all failures.
+    _limit: 0,
+    _errors: 0,
+    _okRun: 0,
+    _jobs: [],
+    _resolved: {},
+    _resolvedKeys: [],
+    _scheme: {},
+    _stats: { attached: 0, loaded: 0, failed: 0 },
 
     _isTv() {
         const P = window.IPTV && window.IPTV.Platform;
@@ -46,27 +75,53 @@ window.IPTV.Images = {
         return this._isTv() ? this.MAX_INFLIGHT_TV : this.MAX_INFLIGHT_DESKTOP;
     },
 
-    /** Runs fn when a poster slot is free. */
-    _slot(fn) {
-        if (this._inflight < this.maxInflight()) {
-            this._inflight++;
-            fn();
-            return;
-        }
-        this._waiters.push(fn);
+    /** The cap actually in use: starts at maxInflight() and adapts to the panel's answers. */
+    limit() {
+        const max = this.maxInflight();
+        if (!this._limit || this._limit > max) this._limit = max;
+        return this._limit;
     },
 
-    _free() {
-        this._inflight = Math.max(0, this._inflight - 1);
-        const next = this._waiters.shift();
-        if (next) {
-            this._inflight++;
-            next();
+    _noteResult(ok) {
+        const max = this.maxInflight();
+        if (ok) {
+            this._errors = 0;
+            this._okRun++;
+            if (this._okRun >= 6) {
+                this._okRun = 0;
+                if (this._limit < max) this._limit++;
+            }
+            return;
+        }
+        this._okRun = 0;
+        this._errors++;
+        if (this._errors >= 4) {
+            this._errors = 0;
+            this._limit = Math.max(1, Math.floor(this.limit() * 3 / 4));
         }
     },
 
     inflight() {
         return this._inflight;
+    },
+
+    queued() {
+        return this._jobs.length;
+    },
+
+    /** Counters for the diagnostics panel. */
+    stats() {
+        return {
+            attached: this._stats.attached,
+            loaded: this._stats.loaded,
+            failed: this._stats.failed,
+            inflight: this._inflight,
+            queued: this._jobs.length
+        };
+    },
+
+    resetStats() {
+        this._stats = { attached: 0, loaded: 0, failed: 0 };
     },
 
     _pageIsSecure() {
@@ -108,6 +163,7 @@ window.IPTV.Images = {
      * 1. the same URL with https when the app itself runs from a secure origin,
      * 2. the URL exactly as the provider gave it,
      * 3. the same path on the panel host, for panels that hand out a CDN host the TV cannot reach.
+     * A scheme that already worked for this host is tried first next time.
      */
     candidates(url, conn) {
         const out = [];
@@ -131,7 +187,19 @@ window.IPTV.Images = {
         }
         if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) return out;
 
-        if (secure && /^http:\/\//i.test(raw)) push(raw.replace(/^http:/i, 'https:'));
+        // A remembered working scheme for this host skips the guesswork.
+        const known = this._scheme[this._origin(raw)];
+        const pageHttps = (() => {
+            try { return ((window.location && window.location.protocol) || '') === 'https:'; } catch (e) { return false; }
+        })();
+        if (known === 'http' && !pageHttps) {
+            // Plain http is what this host answers on: do not spend a deadline on the https guess.
+            push(raw.replace(/^https:/i, 'http:'));
+        } else if (known === 'https') {
+            push(raw.replace(/^http:/i, 'https:'));
+        } else if (secure && /^http:\/\//i.test(raw)) {
+            push(raw.replace(/^http:/i, 'https:'));
+        }
         push(raw);
 
         if (panelOrigin && panelOrigin !== this._origin(raw)) {
@@ -141,9 +209,142 @@ window.IPTV.Images = {
         return out;
     },
 
+    _remember(url, src) {
+        if (!url || !src) return;
+        if (!this._resolved[url]) {
+            this._resolvedKeys.push(url);
+            if (this._resolvedKeys.length > this.CACHE_LIMIT) {
+                const old = this._resolvedKeys.shift();
+                delete this._resolved[old];
+            }
+        }
+        this._resolved[url] = src;
+        const origin = this._origin(src);
+        if (origin && /^https:/i.test(src)) this._scheme[origin] = 'https';
+        else if (origin) this._scheme[origin] = 'http';
+    },
+
+    _cachedFor(url) {
+        return (url && this._resolved[url]) || '';
+    },
+
+    _isVisible(img) {
+        try {
+            if (!img || typeof img.getBoundingClientRect !== 'function') return false;
+            const r = img.getBoundingClientRect();
+            const h = (window.innerHeight || 720);
+            return r.bottom > -240 && r.top < h + 480;
+        } catch (e) {
+            return false;
+        }
+    },
+
+    /** Next job: something the viewer can see, else the oldest waiting one. */
+    _nextJob() {
+        for (let i = 0; i < this._jobs.length; i++) {
+            const job = this._jobs[i];
+            if (job.cancelled) { this._jobs.splice(i, 1); i--; continue; }
+            if (this._isVisible(job.img)) {
+                this._jobs.splice(i, 1);
+                return job;
+            }
+        }
+        const job = this._jobs.shift() || null;
+        return job;
+    },
+
+    _enqueue(job, front) {
+        if (front) this._jobs.unshift(job);
+        else this._jobs.push(job);
+        this._pump();
+    },
+
+    _pump() {
+        const cap = this.limit();
+        while (this._inflight < cap && this._jobs.length) {
+            const job = this._nextJob();
+            if (!job) break;
+            if (job.cancelled || job.done) continue;
+            this._start(job);
+        }
+    },
+
+    _finish(job) {
+        if (job.done) return;
+        job.done = true;
+        job.cancelled = true;
+        const img = job.img;
+        try { img.onload = null; } catch (e) {}
+        try { img.onerror = null; } catch (e) {}
+        this._stats.failed++;
+        if (job.onFail) job.onFail();
+    },
+
+    _advance(job) {
+        if (job.cancelled || job.done) return;
+        job.index++;
+        if (job.index < job.list.length) {
+            this._enqueue(job, true);
+            return;
+        }
+        job.passes = (job.passes || 1) + 1;
+        if (job.passes <= this.MAX_PASSES) {
+            job.index = 0;
+            setTimeout(() => {
+                if (job.cancelled || job.done) return;
+                this._enqueue(job, true);
+            }, this.RETRY_DELAY_MS * (job.passes - 1));
+            return;
+        }
+        this._finish(job);
+    },
+
+    _start(job) {
+        const img = job.img;
+        if (job.cancelled || job.done || !img) return;
+        const src = job.list[job.index];
+        if (!src) { this._advance(job); return; }
+
+        this._inflight++;
+        job.inflight = true;
+        let settled = false;
+        const release = (ok) => {
+            if (settled) return false;
+            settled = true;
+            job.inflight = false;
+            if (job.timer) { clearTimeout(job.timer); job.timer = null; }
+            this._inflight = Math.max(0, this._inflight - 1);
+            if (ok) this._remember(job.url, src);
+            this._noteResult(ok);
+            return true;
+        };
+
+        job.timer = setTimeout(() => {
+            if (!release(false)) return;
+            this._advance(job);
+        }, this.deadlineMs());
+
+        img.onload = () => {
+            if (!release(true)) return;
+            job.done = true;
+            this._stats.loaded++;
+            // A card that failed once must not stay hidden when a later attempt succeeds.
+            try { img.style.display = ''; } catch (e) {}
+            try { if (img.classList && img.classList.add) img.classList.add('is-loaded'); } catch (e) {}
+            this._pump();
+        };
+        img.onerror = () => {
+            if (!release(false)) return;
+            this._advance(job);
+        };
+        try { img.src = src; } catch (e) {}
+        const diag = window.IPTV && window.IPTV.Diag;
+        if (diag && diag.setUrl) diag.setUrl(img, src);
+    },
+
     /**
      * Sets the best candidate on an <img>, walks the ladder, then calls onFail exactly once.
-     * Each candidate gets a deadline, and only a capped number of posters load at a time.
+     * Queued behind the in-flight cap; the remembered URL for this poster is tried first.
      */
     attach(img, url, conn, onFail) {
         if (!img) {
@@ -155,64 +356,36 @@ window.IPTV.Images = {
             if (onFail) onFail();
             return;
         }
-        const diag = window.IPTV && window.IPTV.Diag;
-        const deadline = this.deadlineMs();
-        let index = 0;
-        let retried = false;
-        let done = false;
+        this._stats.attached++;
+        const cached = this._cachedFor(url);
+        if (cached && list.indexOf(cached) === -1) list.unshift(cached);
         try { img.referrerPolicy = 'no-referrer'; } catch (e) {}
-
-        const finish = () => {
-            if (done) return;
-            done = true;
-            try { img.onerror = null; } catch (e) {}
-            try { img.onload = null; } catch (e) {}
-            if (onFail) onFail();
+        const job = {
+            img: img, url: String(url || ''), list: list, index: 0,
+            passes: 1, cancelled: false, done: false, timer: null, onFail: onFail
         };
+        try { img.__imgJob = job; } catch (e) {}
+        this._enqueue(job, false);
+    },
 
-        const step = () => {
-            if (done) return;
-            if (index >= list.length) {
-                if (!retried) {
-                    retried = true;
-                    index = 0;
-                    setTimeout(() => {
-                        if (done) return;
-                        if (img.isConnected === false) return;
-                        step();
-                    }, this.RETRY_DELAY_MS);
-                    return;
-                }
-                finish();
-                return;
-            }
-            const src = list[index++];
-            this._slot(() => {
-                if (done) {
-                    this._free();
-                    return;
-                }
-                let settled = false;
-                let timer = null;
-                const release = () => {
-                    if (settled) return false;
-                    settled = true;
-                    if (timer) clearTimeout(timer);
-                    this._free();
-                    return true;
-                };
-                timer = setTimeout(() => {
-                    if (!release()) return;
-                    step();
-                }, deadline);
-                img.onload = () => { release(); };
-                img.onerror = () => { if (!release()) return; step(); };
-                img.src = src;
-                if (diag && diag.setUrl) diag.setUrl(img, src);
-            });
-        };
-
-        step();
+    /** Stops work for an image that left the screen, so it does not hold a slot. */
+    cancel(img) {
+        let job = null;
+        try { job = img && img.__imgJob; } catch (e) {}
+        if (!job || job.done) return false;
+        job.cancelled = true;
+        if (job.timer) { clearTimeout(job.timer); job.timer = null; }
+        const at = this._jobs.indexOf(job);
+        if (at !== -1) this._jobs.splice(at, 1);
+        try { img.onload = null; } catch (e) {}
+        try { img.onerror = null; } catch (e) {}
+        // Free the slot at once if it was the request in flight, so the next visible poster starts.
+        if (job.inflight) {
+            job.inflight = false;
+            this._inflight = Math.max(0, this._inflight - 1);
+        }
+        this._pump();
+        return true;
     },
 
     /** For CSS backgrounds (the hero banner): the best single candidate. */

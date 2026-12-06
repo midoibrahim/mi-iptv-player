@@ -231,7 +231,12 @@ window.IPTV.Images = {
     _isVisible(img) {
         try {
             if (!img || typeof img.getBoundingClientRect !== 'function') return false;
+            // A card that is not in the document yet has no position worth trusting.
+            if (img.isConnected === false) return false;
             const r = img.getBoundingClientRect();
+            // A card in a hidden view has a zero-size box: it is not on screen, whatever its
+            // coordinates say. Without this, posters for a hidden row win every slot.
+            if (!(r.width > 1 && r.height > 1)) return false;
             const h = (window.innerHeight || 720);
             return r.bottom > -240 && r.top < h + 480;
         } catch (e) {
@@ -241,9 +246,19 @@ window.IPTV.Images = {
 
     /** Next job: something the viewer can see, else the oldest waiting one. */
     _nextJob() {
+        const now = Date.now();
         for (let i = 0; i < this._jobs.length; i++) {
             const job = this._jobs[i];
             if (job.cancelled) { this._jobs.splice(i, 1); i--; continue; }
+            // A card that was built and then thrown away by a re-render must not hold up the
+            // posters the viewer is looking at. A card is inserted within a frame or two of being
+            // built, so anything still out of the document after a moment is dead weight.
+            if (job.img && job.img.isConnected === false && (now - job.createdAt) > 1200) {
+                job.cancelled = true;
+                this._jobs.splice(i, 1);
+                i--;
+                continue;
+            }
             if (this._isVisible(job.img)) {
                 this._jobs.splice(i, 1);
                 return job;
@@ -362,7 +377,8 @@ window.IPTV.Images = {
         try { img.referrerPolicy = 'no-referrer'; } catch (e) {}
         const job = {
             img: img, url: String(url || ''), list: list, index: 0,
-            passes: 1, cancelled: false, done: false, timer: null, onFail: onFail
+            passes: 1, cancelled: false, done: false, timer: null, onFail: onFail,
+            createdAt: Date.now()
         };
         try { img.__imgJob = job; } catch (e) {}
         this._enqueue(job, false);

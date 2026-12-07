@@ -18,8 +18,11 @@ window.IPTV.MovieDetailView = {
             playBtn.addEventListener('click', () => {
                 if (!this.currentMovie) return;
                 const item = this.currentMovie;
+                const resumeAt = this._savedPosition(item);
                 this.close(false);
-                this.app.playerService.play(item);
+                // Resume from the saved position, the same way the Continue Watching row does:
+                // the detail screen must not cost the user their place in the film.
+                this.app.playerService.play(item, resumeAt > 0 ? { initialSeekTime: resumeAt } : undefined);
             });
         }
         const favBtn = document.getElementById('movie-fav-btn');
@@ -30,6 +33,22 @@ window.IPTV.MovieDetailView = {
                 this.updateFavoriteState();
             });
         }
+    },
+
+    _savedPosition(item) {
+        try {
+            const conn = window.IPTV.CatalogStore ? window.IPTV.CatalogStore.getConnection() : null;
+            const list = (window.IPTV.Storage && window.IPTV.Storage.getWatchProgress)
+                ? (window.IPTV.Storage.getWatchProgress(conn) || [])
+                : [];
+            const id = String(item.stream_id || item.id || '');
+            for (let i = 0; i < list.length; i++) {
+                const rec = list[i];
+                if (!rec) continue;
+                if (String(rec.id) === id && rec.position > 0 && rec.duration > 0) return rec.position;
+            }
+        } catch (e) {}
+        return 0;
     },
 
     updateFavoriteState() {

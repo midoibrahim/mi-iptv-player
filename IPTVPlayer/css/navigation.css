@@ -392,7 +392,10 @@ html.tv-shell .series-detail-overlay {
     max-width: none;
 }
 html.tv-shell .episode-card {
-    width: 432px;
+    width: calc((100% - 78px) / 4);
+}
+html.tv-shell .episodes-list-grid .episode-card:nth-child(4n) {
+    margin-right: 0;
 }
 /* Read-only settings rows take focus on a TV: they are the tail of the page, and without a
    focusable row the remote could not scroll down to Version / Build / Platform. */

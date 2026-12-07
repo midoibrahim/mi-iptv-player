@@ -928,6 +928,14 @@
     line-height: 1.08;
     color: var(--text-bright);
 }
+.hero-meta {
+    display: block;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+}
 .hero-desc {
     font-size: 23px;
     color: var(--text-dim);

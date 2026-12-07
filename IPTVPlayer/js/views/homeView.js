@@ -192,7 +192,35 @@ window.IPTV.HomeView = {
             if (titleEl) titleEl.textContent = heroItem.name || '';
 
             const descEl = document.getElementById('hero-desc');
-            if (descEl) descEl.textContent = heroItem.plot || heroItem.category || '';
+            if (descEl) descEl.textContent = heroItem.plot || '';
+
+            const metaEl = document.getElementById('hero-meta');
+            if (metaEl) {
+                const kind = (heroItem.type === 'series') ? 'Series' : (heroItem.type === 'live' ? 'Live TV' : 'Movies');
+                metaEl.textContent = heroItem.category ? (kind + ' · ' + heroItem.category) : kind;
+                metaEl.style.display = 'block';
+            }
+
+            // The catalog list has no plot, so the hero asks for this one title's record. A reply
+            // is only used while the same title is still the hero.
+            if (!heroItem.plot && heroItem.type !== 'live' && window.IPTV.XtreamService &&
+                typeof window.IPTV.XtreamService.getMovieInfo === 'function') {
+                const conn = window.IPTV.CatalogStore ? window.IPTV.CatalogStore.getConnection() : null;
+                const heroId = heroItem.stream_id || heroItem.series_id || heroItem.id;
+                window.IPTV.XtreamService.getMovieInfo(conn, heroId).then((info) => {
+                    if (!info || !info.plot) return;
+                    if (this._heroItem !== heroItem) return;
+                    if (descEl) descEl.textContent = info.plot;
+                    if (metaEl) {
+                        const kind = (heroItem.type === 'series') ? 'Series' : 'Movies';
+                        const bits = [kind];
+                        if (info.genre || heroItem.category) bits.push(info.genre || heroItem.category);
+                        if (info.duration) bits.push(info.duration);
+                        metaEl.textContent = bits.join(' · ');
+                    }
+                }).catch(() => {});
+            }
+            this._heroItem = heroItem;
 
             const playBtn = document.getElementById('hero-play');
             if (playBtn) playBtn.onclick = () => this.app.onItemClick(heroItem, heroItem.type || 'movie');

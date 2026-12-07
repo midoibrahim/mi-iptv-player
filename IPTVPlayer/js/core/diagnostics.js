@@ -1,7 +1,9 @@
 /* ============================================================
    IPTV Player — artwork diagnostics overlay
    Ctrl+Shift+D on desktop, or press 0 three times quickly on a TV remote.
-   Everything on screen is meant to be readable in a screenshot.
+   Everything on screen is meant to be readable in a photograph of the TV: large type, one
+   value per line, and a probe that tests the panel's own poster URL four different ways so a
+   single photo answers "is it the network, the referrer, CORS, or a bad URL".
    ============================================================ */
 
 window.IPTV = window.IPTV || {};
@@ -13,6 +15,10 @@ window.IPTV.Diag = {
     firstScreenMs: null,
     _cards: 0,
     _timer: null,
+    probe: null,
+    _probing: false,
+    _catalog: null,
+    _catalogAt: 0,
 
     init() {
         const self = this;
@@ -40,19 +46,39 @@ window.IPTV.Diag = {
         this.shown = !this.shown;
         if (!this.el) this._build();
         if (this.el) this.el.style.display = this.shown ? 'block' : 'none';
-        if (this.shown) this.render();
+        if (this.shown) {
+            this.render();
+            // One probe per open: a photo of the overlay then carries the answer with it.
+            this.startProbe();
+        }
     },
 
     _build() {
         if (this.el) return;
         const el = document.createElement('div');
         el.id = 'iptv-diagnostics';
-        el.style.cssText = 'position:fixed;left:18px;top:18px;z-index:2147483000;display:none;' +
-            'background:rgba(0,0,0,.9);color:#fff;border:2px solid #4ade80;border-radius:10px;' +
-            'padding:14px 18px;font:600 21px/1.45 monospace;white-space:pre;max-width:1180px;' +
+        el.style.cssText = 'position:fixed;left:14px;top:14px;z-index:2147483000;display:none;' +
+            'background:rgba(0,0,0,.94);color:#fff;border:2px solid #4ade80;border-radius:10px;' +
+            'padding:12px 16px;font:600 20px/1.4 monospace;white-space:pre;max-width:1500px;' +
             'text-shadow:none;direction:ltr;text-align:left';
         document.body.appendChild(el);
         this.el = el;
+    },
+
+    /** Records the address a card asked for, before anything has been requested. */
+    setUrl(img, url) {
+        if (!img) return;
+        try { img.__diag = { url: String(url || ''), phase: 'attached', err: '' }; } catch (e) {}
+    },
+
+    /** Records how far a card's poster got: queued, requesting, painted, error, disk. */
+    note(img, phase, err) {
+        try {
+            if (!img) return;
+            if (!img.__diag) img.__diag = { url: '', phase: '', err: '' };
+            img.__diag.phase = phase;
+            if (err) img.__diag.err = String(err).slice(0, 44);
+        } catch (e) {}
     },
 
     _cardsNow() {
@@ -77,51 +103,176 @@ window.IPTV.Diag = {
         if (this.shown) this.render();
     },
 
-    _firstPosters(limit) {
-        const out = [];
+    /** Shape of the artwork URLs in the loaded catalog: absolute, relative, empty. */
+    _catalogInfo() {
+        const now = Date.now();
+        if (this._catalog && (now - this._catalogAt) < 5000) return this._catalog;
+        const out = { total: 0, abs: 0, rel: 0, empty: 0, sample: '', hosts: '' };
         try {
-            const entries = performance.getEntriesByType('resource') || [];
-            for (let i = 0; i < entries.length; i++) {
-                const e = entries[i];
-                if (!/\.(png|jpe?g|webp|gif|avif)(\?|$)/i.test(e.name)) continue;
-                // The app's own icons are not posters: skip anything served from the app itself.
-                try {
-                    const proto = location.protocol;
-                    if ((proto === 'http:' || proto === 'https:') && e.name.indexOf(location.origin) === 0) continue;
-                } catch (err) {}
-                const bytes = (typeof e.encodedBodySize === 'number' && e.encodedBodySize > 0)
-                    ? e.encodedBodySize : (e.transferSize || 0);
-                out.push({ name: e.name, bytes: bytes });
-                if (out.length >= limit) break;
+            const CS = window.IPTV && window.IPTV.CatalogStore;
+            if (CS) {
+                const lists = [CS.getLive(), CS.getMovies(), CS.getSeries()];
+                const hosts = {};
+                for (let i = 0; i < lists.length; i++) {
+                    const arr = lists[i] || [];
+                    for (let j = 0; j < arr.length; j++) {
+                        const it = arr[j] || {};
+                        const u = String(it.poster || it.logo || it.stream_icon || it.cover || it.icon || '').trim();
+                        out.total++;
+                        if (!u) { out.empty++; continue; }
+                        if (/^\/\//.test(u)) out.rel++;
+                        else if (/^[a-z][a-z0-9+.-]*:/i.test(u)) {
+                            out.abs++;
+                            const m = /^(https?):\/\/([^/?#]+)/i.exec(u);
+                            if (m) hosts[m[1].toLowerCase() + '://' + m[2]] = 1;
+                        } else out.rel++;
+                        if (!out.sample) out.sample = u;
+                    }
+                }
+                out.hosts = Object.keys(hosts).slice(0, 3).join(' ');
             }
         } catch (e) {}
+        this._catalog = out;
+        this._catalogAt = now;
         return out;
+    },
+
+    _firstCardUrl() {
+        try {
+            const cards = document.querySelectorAll('.card');
+            for (let i = 0; i < cards.length; i++) {
+                const img = cards[i].querySelector('img.card-poster');
+                if (img && img.__diag && img.__diag.url) return img.__diag.url;
+            }
+            const c = this._catalogInfo();
+            if (c.sample) {
+                const Img = window.IPTV.Images;
+                const list = Img && Img.candidates ? Img.candidates(c.sample, null) : [];
+                if (list.length) return list[0];
+            }
+        } catch (e) {}
+        return '';
+    },
+
+    /**
+     * Tests one poster URL four ways, because they fail differently:
+     *   img (default referrer)  ok  -> the network and the URL are fine
+     *   img (no-referrer)       ok  -> a hotlink rule is not the problem
+     *   XHR status 200          ok  -> the bytes are readable, so CORS is not the problem
+     *   fetch                   fail -> CORS blocks reading, which only affects the cache path
+     */
+    startProbe() {
+        if (this._probing) return;
+        const url = this._firstCardUrl();
+        if (!url) return;
+        this._probing = true;
+        const res = { url: url, img: 'waiting', imgNoRef: 'waiting', xhr: 'waiting', fetch: 'waiting' };
+        this.probe = res;
+        const t0 = Date.now();
+        const ms = () => (Date.now() - t0) + 'ms';
+
+        try {
+            const i1 = new Image();
+            i1.onload = function () { res.img = 'OK ' + ms() + ' ' + i1.naturalWidth + 'px'; };
+            i1.onerror = function () { res.img = 'ERROR ' + ms(); };
+            i1.src = url;
+        } catch (e) { res.img = 'throw ' + e.message; }
+
+        try {
+            const i2 = new Image();
+            try { i2.referrerPolicy = 'no-referrer'; } catch (e) {}
+            i2.onload = function () { res.imgNoRef = 'OK ' + ms() + ' ' + i2.naturalWidth + 'px'; };
+            i2.onerror = function () { res.imgNoRef = 'ERROR ' + ms(); };
+            i2.src = url;
+        } catch (e) { res.imgNoRef = 'throw ' + e.message; }
+
+        try {
+            const x = new XMLHttpRequest();
+            x.open('GET', url, true);
+            x.timeout = 9000;
+            x.onload = function () { res.xhr = 'status ' + x.status + ' ' + ms(); };
+            x.onerror = function () { res.xhr = 'network error ' + ms(); };
+            x.ontimeout = function () { res.xhr = 'timeout ' + ms(); };
+            x.send();
+        } catch (e) { res.xhr = 'throw ' + e.message; }
+
+        if (typeof fetch === 'function') {
+            fetch(url, { mode: 'cors', credentials: 'omit' }).then(function (r) {
+                res.fetch = 'status ' + r.status + ' ' + ms();
+            }).catch(function (e) {
+                res.fetch = 'FAIL ' + ((e && e.message) || e) + ' ' + ms();
+            });
+        } else {
+            res.fetch = 'not available on this engine';
+        }
+
+        setTimeout(() => { this._probing = false; }, 10000);
+    },
+
+    _imgLine(img, i) {
+        const d = (img && img.__diag) || {};
+        const url = String(d.url || (img && img.currentSrc) || '').replace(/^https?:\/\//, '');
+        const short = url.length > 54 ? url.slice(0, 54) + '…' : url;
+        const painted = img && img.naturalWidth > 0;
+        const state = painted ? ('OK ' + img.naturalWidth + 'px') : (d.phase || 'none');
+        return (i + 1) + ' ' + state + ' | ' + short + (!painted && d.err ? ' | ' + d.err : '');
     },
 
     render() {
         if (!this.el) return;
         const Img = window.IPTV.Images;
         const s = (Img && typeof Img.stats === 'function') ? Img.stats() : {};
-        const items = this._cardsNow();
-        const first = this._firstPosters(3);
-        const sizes = first.length
-            ? first.map(function (f, i) {
-                const name = String(f.name).split('/').pop().split('?')[0];
-                return (i + 1) + ') ' + (f.bytes ? Math.round(f.bytes / 1024) + ' KB' : 'unknown') + '  ' + name.slice(0, 28);
-            }).join('\n')
-            : '(none yet)';
+        const cat = this._catalogInfo();
+        const conn = (window.IPTV.CatalogStore && window.IPTV.CatalogStore.getConnection && window.IPTV.CatalogStore.getConnection()) || {};
+        const server = String(conn.server || conn.url || 'none');
+        let origin = 'n/a';
+        try { origin = location.protocol + '//' + (location.host || '(no host)'); } catch (e) {}
+        let ua = 'n/a';
+        try { ua = String(navigator.userAgent || '').slice(0, 78); } catch (e) {}
+        const idb = (function () { try { return (window.indexedDB || window.webkitIndexedDB) ? 'yes' : 'no'; } catch (e) { return 'no'; } })();
+        const fetchOk = (typeof fetch === 'function') ? 'yes' : 'no';
+        const cors = (Img && Img._cors) ? Object.keys(Img._cors).map(function (h) { return h.replace(/^https?:\/\//, '') + '=' + Img._cors[h]; }).join(' ') : '';
+
+        let cards = '(none mounted)';
+        try {
+            const imgs = [];
+            const cardsEls = document.querySelectorAll('.card');
+            for (let i = 0; i < cardsEls.length && imgs.length < 4; i++) {
+                const img = cardsEls[i].querySelector('img.card-poster');
+                if (img) imgs.push(img);
+            }
+            if (imgs.length) cards = imgs.map(this._imgLine).join('\n');
+        } catch (e) {}
+
+        const p = this.probe || {};
+        const probeLines = p.url
+            ? [
+                'probe url          : ' + String(p.url).replace(/^https?:\/\//, '').slice(0, 62),
+                '  img default ref  : ' + p.img,
+                '  img no-referrer  : ' + p.imgNoRef,
+                '  xhr              : ' + p.xhr,
+                '  fetch (cors)     : ' + p.fetch
+            ]
+            : ['probe              : (no poster url yet)'];
+
         const lines = [
-            'ARTWORK DIAGNOSTICS   ' + new Date().toLocaleTimeString(),
-            'items on screen    : ' + items,
-            'urls from panel    : ' + (s.panelUrls || 0),
-            'urls built/guessed : ' + (s.constructed || 0),
-            'posters started    : ' + (s.requests || 0),
-            'failed loads       : ' + (s.failed || 0),
-            'painted from disk  : ' + (s.fromDisk || 0),
-            'first screen full* : ' + (this.firstScreenMs === null ? 'not yet' : this.firstScreenMs + ' ms'),
-            'first 3 posters    :',
-            sizes
-        ];
+            'ARTWORK DIAGNOSTICS  ' + new Date().toLocaleTimeString() + '  v1.3.1',
+            'page origin        : ' + origin,
+            'secure context     : ' + (window.isSecureContext === true ? 'yes' : 'no') + '   fetch: ' + fetchOk + '   indexedDB: ' + idb,
+            'panel server       : ' + server.replace(/^https?:\/\//, '').slice(0, 58),
+            'catalog items      : ' + cat.total + '  absolute ' + cat.abs + '  relative ' + cat.rel + '  empty ' + cat.empty,
+            'artwork hosts      : ' + (cat.hosts || '(none)'),
+            'first raw url      : ' + String(cat.sample || '(none)').replace(/^https?:\/\//, '').slice(0, 58),
+            'cards mounted      : ' + this._cardsNow() + '   attached ' + (s.attached || 0) + '   requests ' + (s.requests || 0),
+            'loaded             : ' + (s.loaded || 0) + '   failed ' + (s.failed || 0) + '   from disk ' + (s.fromDisk || 0),
+            'in flight          : ' + (s.directInflight || 0) + ' direct / ' + (s.inflight || 0) + ' ladder   queued ' + (s.directQueued || 0),
+            'cors memory        : ' + (cors || '(untested)'),
+            'user agent         : ' + ua,
+            '--- first cards (phase | painted | url) ---',
+            cards,
+            '--- probe ---'
+        ].concat(probeLines);
+
         this.el.textContent = lines.join('\n');
     }
 };

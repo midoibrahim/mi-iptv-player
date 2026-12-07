@@ -64,17 +64,51 @@ window.IPTV.Card = {
     _assignPoster(img, src) {
         if (!img || !src) return;
         const Img = window.IPTV && window.IPTV.Images;
-        if (Img && typeof Img.direct === 'function') {
-            // v1.0.0: the panel's URL goes straight to the browser. The ladder is a fallback
-            // for a poster whose first load fails, not the path every poster walks.
-            Img.direct(img, src, null, img._posterFail);
-            return;
-        }
-        if (Img && typeof Img.attach === 'function') {
-            Img.attach(img, src, null, img._posterFail);
-            return;
+        try {
+            if (Img && typeof Img.direct === 'function') {
+                // v1.0.0: the panel's URL goes straight to the browser. The ladder is a fallback
+                // for a poster whose first load fails, not the path every poster walks.
+                Img.direct(img, src, null, img._posterFail);
+                this._schedulePlainRetry(img, src);
+                return;
+            }
+            if (Img && typeof Img.attach === 'function') {
+                Img.attach(img, src, null, img._posterFail);
+                this._schedulePlainRetry(img, src);
+                return;
+            }
+        } catch (e) {
+            // A failure anywhere in the artwork path must still leave a working <img> behind.
+            try { img.src = src; return; } catch (e2) {}
         }
         img.src = src;
+    },
+
+    /**
+     * The artwork path on a TV can fail for reasons this app cannot see: a panel that refuses a
+     * request with no referer, a poisoned image cache, an engine that drops the clever path.
+     * Before a card settles on its named tile it gets two plain requests - the second with a
+     * cache-buster - because a plain <img src> is the one thing every webOS and Tizen build does.
+     */
+    _schedulePlainRetry(img, src) {
+        const attempt = (delay, bust, onlyIfFailed) => setTimeout(function () {
+            try {
+                if (!img || !img.parentNode) return;
+                if (img.naturalWidth > 0 || img.__painted) return;
+                const d = img.__diag || {};
+                // A poster still inside its first deadline is left alone unless it already failed.
+                if (onlyIfFailed && d.phase !== 'error' && d.phase !== 'fetch blocked') return;
+                if (d.phase === 'requesting' || d.phase === 'queued') return;
+                const Img = window.IPTV && window.IPTV.Images;
+                if (Img && typeof Img.plain === 'function') Img.plain(img, src, bust);
+            } catch (e) {}
+        }, delay);
+        attempt(4000, false, true);
+        attempt(9000, false, false);
+        attempt(16000, false, false);
+        // After the first-attempt deadline (25s on TV) a card that is still a tile gets a fresh
+        // URL, which is also what clears a bad entry the TV cached for this poster.
+        attempt(30000, true, false);
     },
 
     /** An already-loaded poster element for this URL, if we still have it. */
@@ -131,15 +165,19 @@ window.IPTV.Card = {
         this._lazyQueue.push(img);
         if (!this._lazyTimer) {
             const pump = () => {
+                this._lazyTimer = null;
                 let loaded = 0;
-                while (this._lazyQueue.length > 0 && loaded < 8) {
-                    const nextImg = this._lazyQueue.shift();
-                    if (!nextImg || !nextImg.dataset || !nextImg.dataset.src) continue;
-                    const nextSrc = nextImg.dataset.src;
-                    delete nextImg.dataset.src;
-                    loaded++;
-                    this._assignPoster(nextImg, nextSrc);
-                }
+                try {
+                    while (this._lazyQueue.length > 0 && loaded < 8) {
+                        const nextImg = this._lazyQueue.shift();
+                        if (!nextImg || !nextImg.dataset || !nextImg.dataset.src) continue;
+                        const nextSrc = nextImg.dataset.src;
+                        delete nextImg.dataset.src;
+                        loaded++;
+                        try { this._assignPoster(nextImg, nextSrc); } catch (e) {}
+                    }
+                } catch (e) {}
+                // Always re-arm: one bad card used to stop every card behind it for good.
                 if (this._lazyQueue.length > 0) {
                     this._lazyTimer = setTimeout(pump, 35);
                 } else {

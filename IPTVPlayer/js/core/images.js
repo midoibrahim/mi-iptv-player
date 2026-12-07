@@ -366,6 +366,7 @@ window.IPTV.Images = {
             job.done = true;
             img.__painted = true;
             this._stats.loaded++;
+            if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(img, 'painted');
             // A card that failed once must not stay hidden when a later attempt succeeds.
             try { img.style.display = ''; } catch (e) {}
             try { if (img.classList && img.classList.add) img.classList.add('is-loaded'); } catch (e) {}
@@ -512,6 +513,7 @@ window.IPTV.Images = {
             this._enqueueDirect(job);
         };
         this._stats.fromDisk++;
+        if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(img, 'from disk');
         this._remember(job.url, job.src);
         try { img.src = url; } catch (e) { this._enqueueDirect(job); }
     },
@@ -520,6 +522,7 @@ window.IPTV.Images = {
         if (!job || job.cancelled || !job.img) return;
         if (job.queued || job.active) return;
         job.queued = true;
+        if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(job.img, 'queued');
         this._directJobs.push(job);
         this._pumpDirect();
     },
@@ -549,6 +552,7 @@ window.IPTV.Images = {
         const img = job.img;
         job.queued = false;
         job.active = true;
+        if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(img, 'requesting');
         this._directInflight++;
         let settled = false;
         const release = (ok) => {
@@ -585,6 +589,7 @@ window.IPTV.Images = {
             img.onerror = null;
             if (!release(false)) return;
             this._stats.failed++;
+            if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(img, 'error', 'img request failed');
             this.attach(img, job.url, job.conn, job.onFail);
         };
 
@@ -619,6 +624,7 @@ window.IPTV.Images = {
             if (job.cancelled) return;
             // Not readable cross-origin (or the fetch failed): use the <img> path from now on.
             this._cors[host] = false;
+            if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(img, 'fetch blocked', 'no cors read');
             this._stats.requests++;
             try { img.src = job.src; } catch (e) {}
         });
@@ -652,6 +658,10 @@ window.IPTV.Images = {
             return;
         }
         this._stats.attached++;
+        if (window.IPTV && window.IPTV.Diag) {
+            window.IPTV.Diag.setUrl(img, list[0]);
+            window.IPTV.Diag.note(img, 'ladder');
+        }
         const cached = this._cachedFor(url);
         if (cached && list.indexOf(cached) === -1) list.unshift(cached);
         try { img.referrerPolicy = 'no-referrer'; } catch (e) {}
@@ -681,6 +691,37 @@ window.IPTV.Images = {
             this._inflight = Math.max(0, this._inflight - 1);
         }
         this._pump();
+        return true;
+    },
+
+    /**
+     * The plain request: one <img src>, nothing else. No cache, no fetch, no queue, no referrer
+     * policy, and no modern API. This is the path that works on every webOS and Tizen build, so
+     * it is the one a card falls back to when the clever path has had its chance and the card is
+     * still a named tile. With `bust`, the URL carries a cache-buster, which also clears a bad
+     * entry the TV remembered for that poster.
+     */
+    plain(img, url, bust) {
+        if (!img || !url) return false;
+        let src = String(url).trim();
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(src)) {
+            const base = this._panelBase(null);
+            if (!base) return false;
+            src = /^\//.test(src) ? this._origin(base) + src : base + '/' + src.replace(/^\.?\/+/, '');
+        }
+        try { img.referrerPolicy = 'default'; } catch (e) {}
+        if (bust) src += (src.indexOf('?') === -1 ? '?' : '&') + 'cb=' + Date.now();
+        try {
+            img.onerror = null;
+            img.onload = function () {
+                try {
+                    img.style.display = '';
+                    if (img.classList && img.classList.add) img.classList.add('is-loaded');
+                } catch (e) {}
+            };
+        } catch (e) {}
+        if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(img, bust ? 'plain+bust' : 'plain');
+        try { img.src = src; } catch (e) { return false; }
         return true;
     },
 

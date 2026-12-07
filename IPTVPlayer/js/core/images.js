@@ -67,13 +67,28 @@ window.IPTV.Images = {
     _stats: { attached: 0, loaded: 0, failed: 0, requests: 0, panelUrls: 0, constructed: 0, fromDisk: 0, fromNetwork: 0 },
     // Posters painted straight from the panel. They get their own cap: the ladder's cap never
     // applied to this path, which is how one grid asked the panel for forty posters at once.
-    DIRECT_MAX_INFLIGHT_DESKTOP: 8,
-    DIRECT_MAX_INFLIGHT_TV: 6,
+    // Artwork usually lives on a different host from the panel, and often on several: a poster
+    // host that answers slowly must not hold the slots of a host that answers at once. The global
+    // cap is only the outer bound; the real limit is per host, below.
+    DIRECT_MAX_INFLIGHT_DESKTOP: 18,
+    DIRECT_MAX_INFLIGHT_TV: 12,
+    // Browsers open six connections per host anyway, so asking for more than six in flight per
+    // host only builds a queue inside the browser where this app cannot see or reprioritise it.
+    HOST_MAX: 6,
+    // A host that has timed out three times without ever answering gets two slots and a short
+    // deadline, so the rest of the grid fills from the hosts that do work.
+    HOST_MAX_SUSPECT: 2,
+    BACKLOG_DEADLINE_MS: 6000,
+    SUSPECT_DEADLINE_MS: 5000,
+    SUSPECT_MS: 120000,
     _directInflight: 0,
     _directJobs: [],
     // Whether a host lets us read a poster's bytes (CORS): true means one fetch per poster that
     // is both the paint and the cache entry, false means the <img> path and no second download.
     _cors: {},
+    // Per artwork host: in flight, answered, failed, timed out, last response time. One hanging
+    // host used to consume every slot in a single global pool and leave the whole grid blank.
+    _hosts: {},
 
     _isTv() {
         const P = window.IPTV && window.IPTV.Platform;
@@ -416,6 +431,50 @@ window.IPTV.Images = {
      * pool decides how many run at once, exactly as it did before 1.1.0. The ladder in
      * attach() only takes over for a poster whose first load actually fails.
      */
+    /** Per-host bookkeeping, keyed by origin. */
+    _hostState(src) {
+        const key = this._origin(src) || 'other';
+        if (!this._hosts[key]) {
+            this._hosts[key] = { inflight: 0, ok: 0, failed: 0, timeouts: 0, lastMs: 0, suspectUntil: 0, started: 0 };
+        }
+        return this._hosts[key];
+    },
+
+    _hostFree(src) {
+        const h = this._hostState(src);
+        const max = h.suspectUntil > Date.now() ? this.HOST_MAX_SUSPECT : this.HOST_MAX;
+        return h.inflight < max;
+    },
+
+    _hostSuspect(src) {
+        const h = this._hostState(src);
+        return h.suspectUntil > Date.now();
+    },
+
+    /** 0 = on the first screen, 1 = just below it, 2 = further down, 3 = not worth a slot yet. */
+    _priorityOf(job) {
+        if (!job || !job.img) return 3;
+        if (this._hostSuspect(job.src)) return 3;
+        try {
+            const r = job.img.getBoundingClientRect();
+            if (!(r.width > 1 && r.height > 1)) return 2;
+            const h = window.innerHeight || 720;
+            if (r.bottom > 0 && r.top < h) return 0;
+            if (r.top < h * 2.2) return 1;
+            if (r.bottom > -400 && r.top < h + 700) return 2;
+            return 3;
+        } catch (e) {
+            return 2;
+        }
+    },
+
+    /** With a backlog behind it, no single poster may hold its slot for the patient deadline. */
+    _deadlineFor(job) {
+        if (this._hostSuspect(job.src)) return this.SUSPECT_DEADLINE_MS;
+        if (this._directJobs.length > this.limit()) return this.BACKLOG_DEADLINE_MS;
+        return this.deadlineMs({ index: 0 });
+    },
+
     directLimit() {
         return this._isTv() ? this.DIRECT_MAX_INFLIGHT_TV : this.DIRECT_MAX_INFLIGHT_DESKTOP;
     },
@@ -527,11 +586,15 @@ window.IPTV.Images = {
         this._pumpDirect();
     },
 
-    /** Starts posters up to the cap, visible ones first. */
+    /**
+     * Starts posters up to the cap: the first screen first, then what is just below it, and
+     * only from hosts that have room. A host at its own cap is skipped, not queued behind.
+     */
     _pumpDirect() {
         const cap = this.directLimit();
         while (this._directInflight < cap && this._directJobs.length) {
             let pick = -1;
+            let best = 99;
             for (let i = 0; i < this._directJobs.length; i++) {
                 const j = this._directJobs[i];
                 if (!j || j.cancelled || !j.img || j.img.isConnected === false) {
@@ -539,9 +602,11 @@ window.IPTV.Images = {
                     i--;
                     continue;
                 }
-                if (this._isVisible(j.img)) { pick = i; break; }
+                if (!this._hostFree(j.src)) continue;
+                const p = this._priorityOf(j);
+                if (p < best) { best = p; pick = i; if (p === 0) break; }
             }
-            if (pick === -1) pick = 0;
+            if (pick === -1) break;
             const job = this._directJobs.splice(pick, 1)[0];
             if (!job || job.cancelled || !job.img || job.img.isConnected === false) continue;
             this._startDirect(job);
@@ -554,6 +619,10 @@ window.IPTV.Images = {
         job.active = true;
         if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(img, 'requesting');
         this._directInflight++;
+        const hs = this._hostState(job.src);
+        hs.inflight++;
+        hs.started++;
+        job.startedAt = Date.now();
         let settled = false;
         const release = (ok) => {
             if (settled) return false;
@@ -562,7 +631,13 @@ window.IPTV.Images = {
             if (job.watchdog) { clearTimeout(job.watchdog); job.watchdog = null; }
             if (job.timer) { clearTimeout(job.timer); job.timer = null; }
             this._directInflight = Math.max(0, this._directInflight - 1);
-            if (ok) this._remember(job.url, job.src);
+            hs.inflight = Math.max(0, hs.inflight - 1);
+            if (ok) {
+                hs.ok++;
+                hs.timeouts = 0;
+                hs.lastMs = Date.now() - job.startedAt;
+                this._remember(job.url, job.src);
+            }
             this._noteResult(ok);
             this._pumpDirect();
             return true;
@@ -572,8 +647,13 @@ window.IPTV.Images = {
         // which retries and finally leaves the card with its named tile.
         job.timer = setTimeout(() => {
             if (!release(false)) return;
+            hs.timeouts++;
+            // Three timeouts and not one answer: this host is not coming back soon. Two slots
+            // and a short deadline from now on, so the rest of the grid is not starved.
+            if (hs.timeouts >= 3 && hs.ok === 0) hs.suspectUntil = Date.now() + this.SUSPECT_MS;
+            if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(img, 'timeout', 'no answer');
             this.attach(img, job.url, job.conn, job.onFail);
-        }, this.deadlineMs({ index: 0 }));
+        }, this._deadlineFor(job));
 
         img.onload = () => {
             img.onload = null;
@@ -589,6 +669,7 @@ window.IPTV.Images = {
             img.onerror = null;
             if (!release(false)) return;
             this._stats.failed++;
+            hs.failed++;
             if (window.IPTV && window.IPTV.Diag) window.IPTV.Diag.note(img, 'error', 'img request failed');
             this.attach(img, job.url, job.conn, job.onFail);
         };

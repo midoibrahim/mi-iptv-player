@@ -244,6 +244,40 @@ window.IPTV.Diag = {
             if (imgs.length) cards = imgs.map(this._imgLine).join('\n');
         } catch (e) {}
 
+        // Per artwork host: in flight, answered, errors, timeouts, last response. One slow or
+        // dead host used to be invisible here, and it was the reason the grid stayed blank.
+        let hostLine = 'hosts              : (none yet)';
+        try {
+            const hosts = (Img && Img._hosts) || {};
+            const keys = Object.keys(hosts);
+            if (keys.length) {
+                const parts = keys.slice(0, 3).map(function (k) {
+                    const h = hosts[k];
+                    return k.replace(/^https?:\/\//, '') + ' ' + h.inflight + 'in/' + h.ok + 'ok/' +
+                        h.failed + 'err/' + h.timeouts + 'to' + (h.lastMs ? '/' + h.lastMs + 'ms' : '');
+                });
+                hostLine = 'hosts              : ' + parts.join('   ');
+            }
+        } catch (e) {}
+
+        // How much of the first screen has artwork: the number that decides whether the screen
+        // looks broken, rather than the total across rows the viewer cannot see.
+        let firstScreen = 'first screen       : (no cards)';
+        try {
+            const cards = document.querySelectorAll('.card');
+            let total = 0;
+            let painted = 0;
+            const vh = window.innerHeight || 1080;
+            for (let i = 0; i < cards.length && total < 24; i++) {
+                const r = cards[i].getBoundingClientRect();
+                if (!(r.bottom > 0 && r.top < vh)) continue;
+                total++;
+                const im = cards[i].querySelector('img.card-poster');
+                if (im && im.naturalWidth > 0) painted++;
+            }
+            firstScreen = 'first screen       : ' + painted + ' of ' + total + ' visible cards painted';
+        } catch (e) {}
+
         const p = this.probe || {};
         const probeLines = p.url
             ? [
@@ -267,6 +301,8 @@ window.IPTV.Diag = {
             'loaded             : ' + (s.loaded || 0) + '   failed ' + (s.failed || 0) + '   from disk ' + (s.fromDisk || 0),
             'in flight          : ' + (s.directInflight || 0) + ' direct / ' + (s.inflight || 0) + ' ladder   queued ' + (s.directQueued || 0),
             'cors memory        : ' + (cors || '(untested)'),
+            hostLine,
+            firstScreen,
             'user agent         : ' + ua,
             '--- first cards (phase | painted | url) ---',
             cards,

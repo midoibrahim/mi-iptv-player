@@ -236,14 +236,24 @@ html.tv-shell .content-area {
 }
 /* The hero runs under the bar, the way the reference build does it; only the rows and the
    browse screens start below it. */
+/* Every view starts below the bar by the bar's own measured height plus one gap. The height
+   is written to --tv-bar-h from the bar element itself (js/app.js), so a TV whose bar is
+   taller than this file assumed cannot eat the first row of content. */
+html.tv-shell .section,
+html.tv-shell .section.browse-layout,
+html.tv-shell #movie-detail-screen,
+html.tv-shell #series-detail-screen {
+    padding-top: calc(var(--tv-bar-h, 100px) + 24px);
+    box-sizing: border-box;
+}
 html.tv-shell .content-rows {
-    padding-top: 124px;
+    padding-top: 0;
 }
 html.tv-shell .browse-main-content {
-    padding-top: 92px;
+    padding-top: 0;
 }
 html.tv-shell .category-sidebar {
-    margin-top: 92px;
+    margin-top: 0;
 }
 /* The bar sits over artwork, so it carries its own scrim: dark where the labels are, fading
    out below them instead of ending in a visible slab edge. A bright poster scrolling under the
@@ -423,14 +433,16 @@ html.tv-shell .setting-row[tabindex]:focus {
 html.tv-shell #section-favorites,
 html.tv-shell #section-search,
 html.tv-shell #section-settings {
-    padding-top: 93px;
+    padding-top: calc(var(--tv-bar-h, 100px) + 24px);
+    box-sizing: border-box;
 }
 html.tv-shell #movie-detail-screen .md-top {
-    top: 146px;
+    top: calc(var(--tv-bar-h, 100px) + 24px);
 }
 html.tv-shell #movie-detail-screen .md-body {
-    top: 278px;
+    top: calc(var(--tv-bar-h, 100px) + 156px);
 }
 html.tv-shell #series-detail-screen {
-    padding-top: 146px;
+    padding-top: calc(var(--tv-bar-h, 100px) + 24px);
+    box-sizing: border-box;
 }

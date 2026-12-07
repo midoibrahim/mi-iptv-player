@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://miiptv.com/MIIPTVPlayer" version="1.3.4" viewmodes="maximized">
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://miiptv.com/MIIPTVPlayer" version="1.3.5" viewmodes="maximized">
     <tizen:application id="MIIPTVPlay.MIIPTVPlayer" package="MIIPTVPlay" required_version="2.4"/>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>

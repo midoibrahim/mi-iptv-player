@@ -122,6 +122,19 @@ class IPTVApp {
         if (!isTv) return;
         document.documentElement.classList.add('tv-shell');
 
+        // The bar's height is a fact about this TV, not a constant: fonts, safe areas and the
+        // platform's own chrome all move it. Every view's top padding is derived from this.
+        const syncBarHeight = () => {
+            const nav = document.getElementById('side-nav');
+            if (!nav) return;
+            const h = Math.round(nav.getBoundingClientRect().height || 0);
+            if (h > 0) document.documentElement.style.setProperty('--tv-bar-h', h + 'px');
+        };
+        syncBarHeight();
+        window.addEventListener('resize', syncBarHeight);
+        setTimeout(syncBarHeight, 400);
+        setTimeout(syncBarHeight, 1500);
+
         const shell = document.getElementById('main-shell');
         if (!shell) return;
         const spot = document.createElement('div');

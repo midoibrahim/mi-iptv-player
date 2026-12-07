@@ -1,6 +1,6 @@
 {
   "name": "mi-iptv-player",
-  "version": "1.3.4",
+  "version": "1.3.5",
   "description": "MI IPTV Player - Desktop Windows Application",
   "main": "main.js",
   "scripts": {

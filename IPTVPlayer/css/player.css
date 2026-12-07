@@ -21,10 +21,18 @@ body.avplay-active #login-screen {
     visibility: hidden !important;
 }
 
+/* Nothing of the app chrome may sit over the video. During playback the shell is removed
+   from the frame entirely - not faded, not transparent, not merely behind the player - so no
+   bar can cover the picture or take the remote's focus. */
 body.player-active #main-shell,
 body.player-active #series-detail-screen,
 body.player-active #login-screen {
+    display: none !important;
     pointer-events: none !important;
+}
+/* And the player sits above everything that could ever be left over. */
+body.player-active #player-screen {
+    z-index: 1200;
 }
 
 #video-player {

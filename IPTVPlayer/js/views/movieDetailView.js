@@ -63,19 +63,30 @@ window.IPTV.MovieDetailView = {
         const currentName = nameOf(item);
         if (currentName) seenNames[currentName] = true;
 
+        // A related row is twelve cards. Scanning a 26,000 title catalog to build it made the
+        // detail screen take seconds to open on a real provider, so the scan is bounded and the
+        // twelve picks are taken in catalog order.
+        const SCAN_LIMIT = 800;
         const others = [];
-        all.forEach((m) => {
+        const sameCategory = [];
+        const scanned = Math.min(all.length, SCAN_LIMIT);
+        for (let i = 0; i < scanned && (others.length < 12 || sameCategory.length < 12); i++) {
+            const m = all[i];
+            if (!m) continue;
             const ids = idsOf(m);
-            if (!ids.length) return;
-            if (ids.some((id) => seenIds[id])) return;
+            if (!ids.length) continue;
+            if (ids.some((id) => seenIds[id])) continue;
             const name = nameOf(m);
-            if (name && seenNames[name]) return;
+            if (name && seenNames[name]) continue;
             ids.forEach((id) => { seenIds[id] = true; });
             if (name) seenNames[name] = true;
-            others.push(m);
-        });
-        const sameCategory = item.category ? others.filter((m) => m.category === item.category) : [];
-        const picks = sameCategory.length >= 4 ? sameCategory.slice(0, 12) : others.slice(0, 12);
+            if (item.category && m.category === item.category) {
+                if (sameCategory.length < 12) sameCategory.push(m);
+            } else if (others.length < 12) {
+                others.push(m);
+            }
+        }
+        const picks = sameCategory.length >= 4 ? sameCategory.slice(0, 12) : (sameCategory.concat(others)).slice(0, 12);
 
         row.innerHTML = '';
         if (!picks.length) {
@@ -171,7 +182,19 @@ window.IPTV.MovieDetailView = {
         const title = document.getElementById('movie-title');
         if (title) title.textContent = item.name || 'Untitled';
         const plot = document.getElementById('movie-plot');
-        if (plot) plot.textContent = item.plot || 'Loading description…';
+        if (plot) {
+            plot.style.display = '';
+            plot.textContent = item.plot || 'Loading description…';
+        }
+        // A panel that never answers must not leave the placeholder on screen for good: after a
+        // few seconds the line is dropped and the metadata the list already gave us stands alone.
+        if (this._plotTimer) clearTimeout(this._plotTimer);
+        if (!item.plot) {
+            this._plotTimer = setTimeout(() => {
+                const p2 = document.getElementById('movie-plot');
+                if (p2 && !this.detail) { p2.textContent = ''; p2.style.display = 'none'; }
+            }, 4000);
+        }
 
         this._setPoster(item.stream_icon || item.poster || '');
         this._renderChips([item.year, item.genre || item.category, item.rating]);
@@ -184,11 +207,19 @@ window.IPTV.MovieDetailView = {
             source.style.display = source.textContent ? 'inline-flex' : 'none';
         }
 
-        this._renderRelated(item);
-
         this.screen.classList.add('active');
+        // Focus first: the screen is already painted with the metadata the list gave us, so the
+        // remote must work in this frame, whatever the artwork or the panel is doing.
         const playBtn = document.getElementById('movie-play-btn');
-        if (playBtn) setTimeout(() => { try { playBtn.focus(); } catch (e) {} }, 60);
+        const focusNow = () => { try { if (playBtn) playBtn.focus(); } catch (e) {} };
+        focusNow();
+        setTimeout(focusNow, 0);
+
+        // The related row is decoration and used to walk the whole catalog before the screen
+        // could open. It is built after the paint, on a bounded slice.
+        setTimeout(() => {
+            try { this._renderRelated(item); } catch (e) {}
+        }, 0);
 
         this._loadDetails(item);
     },
@@ -201,10 +232,17 @@ window.IPTV.MovieDetailView = {
             const info = await service.getMovieInfo(conn, item.stream_id || item.id);
             // A slow reply must not paint over a different movie the user opened since.
             if (!this.currentMovie || this.currentMovie !== item) return;
+            if (this._plotTimer) { clearTimeout(this._plotTimer); this._plotTimer = null; }
             if (!info) return;
             this.detail = info;
+            // A panel that answers with no plot leaves the placeholder behind if it is not
+            // cleared here: the line is only ever shown when there is something to say.
+            const plotText = info.plot || item.plot || '';
             const plot = document.getElementById('movie-plot');
-            if (plot && info.plot) plot.textContent = info.plot;
+            if (plot) {
+                if (plotText) { plot.style.display = ''; plot.textContent = plotText; }
+                else { plot.textContent = ''; plot.style.display = 'none'; }
+            }
             if (info.poster || info.backdrop) {
                 this._setPoster(info.poster || item.stream_icon || item.poster || '', info.backdrop || info.poster || '');
             }
@@ -216,6 +254,9 @@ window.IPTV.MovieDetailView = {
             ]);
         } catch (err) {
             // Keep the list metadata that is already on screen; a missing detail call is not an error state.
+            if (this._plotTimer) { clearTimeout(this._plotTimer); this._plotTimer = null; }
+            const plot = document.getElementById('movie-plot');
+            if (plot && !item.plot) { plot.textContent = ''; plot.style.display = 'none'; }
             console.warn('[MovieDetail] detail unavailable:', err && err.message);
         }
     },

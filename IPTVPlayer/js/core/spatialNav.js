@@ -93,6 +93,13 @@ window.IPTV.SpatialNav = {
         if (seriesScreen && seriesScreen.classList.contains('active')) {
             return seriesScreen;
         }
+        // The movie detail is its own screen outside #main-shell. Without this the focus root
+        // stayed on the shell, every control on the detail failed the contains() check, and the
+        // arrow keys did nothing at all once the screen was open.
+        const movieScreen = document.getElementById('movie-detail-screen');
+        if (movieScreen && movieScreen.classList.contains('active')) {
+            return movieScreen;
+        }
         const mainShell = document.getElementById('main-shell');
         if (mainShell && mainShell.classList.contains('active')) {
             return mainShell;

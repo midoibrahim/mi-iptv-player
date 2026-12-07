@@ -277,16 +277,17 @@ window.IPTV.Card = {
         const iconKey = type === 'live' ? 'live' : (type === 'series' ? 'series' : 'movies');
         const fallbackSvg = this._getIcon(iconKey, 'card-fallback-svg');
 
-        const createFallback = () => {
+        const createFallback = (nameOnly) => {
             const fallback = document.createElement('div');
-            fallback.className = 'card-poster-fallback';
-            const iconSpan = document.createElement('span');
-            iconSpan.className = 'fallback-icon';
-            iconSpan.innerHTML = fallbackSvg;
+            // An item with no artwork at all gets the name as the tile: an empty square with a
+            // small icon says nothing on a TV. The name is drawn large, centred, three lines at
+            // most, inside the same fixed-height tile, so the grid does not move.
+            // Every tile that has no picture shows the item's name, at a size that reads across a
+            // room. A small icon above a small name told the viewer nothing on a TV.
+            fallback.className = 'card-poster-fallback' + (nameOnly ? ' is-name-only' : '');
             const nameSpan = document.createElement('span');
             nameSpan.className = 'fallback-name';
             nameSpan.textContent = item.name || 'Untitled';
-            fallback.appendChild(iconSpan);
             fallback.appendChild(nameSpan);
             return fallback;
         };
@@ -316,7 +317,7 @@ window.IPTV.Card = {
                 this._scheduleLazyImg(img, posterSrc, options.eager);
             }
         } else {
-            card.appendChild(createFallback());
+            card.appendChild(createFallback(true));
         }
 
         // Badges

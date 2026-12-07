@@ -687,13 +687,33 @@
     margin-bottom: 12px;
 }
 .fallback-name {
-    font-size: 20px;
+    font-size: 30px;
+    line-height: 1.22;
     font-weight: 700;
     color: var(--text-bright);
     display: -webkit-box;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    text-overflow: ellipsis;
+    max-height: 110px;
+    width: 100%;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+/* No artwork at all: the name is the tile. Large enough to read across a room, centred,
+   three lines at most, clipped inside the same fixed height as every other tile so the
+   grid never shifts and the focus ring keeps the same box. */
+.card-poster-fallback.is-name-only {
+    padding: 26px 20px;
+    background: linear-gradient(160deg, var(--bg-surface-hover), rgba(0, 0, 0, 0.42));
+}
+.card-poster-fallback.is-name-only .fallback-name {
+    color: var(--text-bright);
+}
+.card-live .card-poster-fallback.is-name-only .fallback-name {
+    font-size: 27px;
 }
 
 .card-info {

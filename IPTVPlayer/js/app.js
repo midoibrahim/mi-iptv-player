@@ -29,6 +29,7 @@ class IPTVApp {
     }
 
     _init() {
+        this._initTvShell();
         if (window.IPTV.EventBus) {
             window.IPTV.EventBus.on('ui:toast', ({ message, duration }) => this.toast(message, duration));
         }
@@ -100,6 +101,46 @@ class IPTVApp {
             window.IPTV.TvServer.stop();
         }
         this.loginView.init(this);
+    }
+
+    /**
+     * TV shell: the nav is a top bar over full-bleed art instead of a permanent left rail, and
+     * the poster you are on becomes a wash behind the page. Both are cheap: one class, one
+     * layer, no per-frame work.
+     */
+    _initTvShell() {
+        const P = window.IPTV.Platform;
+        // A browser also reports webOS (the bundled library defines window.webOS everywhere),
+        // so the shell needs a real TV: the webOS user agent or its native globals, or Tizen.
+        // Desktop and the plain web build keep the rail, which is what a mouse wants.
+        const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+        const isTv = Boolean(P && (
+            (typeof P.isWebOS === 'function' && P.isWebOS() &&
+                (/Web0S|webOS[.]TV|NetCast|LG Browser/i.test(ua) || window.webOSSystem || window.PalmSystem)) ||
+            (typeof P.isTizen === 'function' && P.isTizen())
+        ));
+        if (!isTv) return;
+        document.documentElement.classList.add('tv-shell');
+
+        const shell = document.getElementById('main-shell');
+        if (!shell) return;
+        const spot = document.createElement('div');
+        spot.className = 'spotlight';
+        spot.setAttribute('aria-hidden', 'true');
+        shell.insertBefore(spot, shell.firstChild);
+
+        let last = '';
+        document.addEventListener('focusin', (e) => {
+            const t = e.target;
+            const card = t && t.closest ? t.closest('.card') : null;
+            if (!card) return;
+            const img = card._img;
+            const src = img && (img.__diskUrl || img.currentSrc || img.src);
+            if (!src || src === last) return;
+            last = src;
+            spot.style.backgroundImage = 'url("' + src + '")';
+            spot.classList.add('is-on');
+        }, true);
     }
 
     _bindNavigation() {

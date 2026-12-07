@@ -175,3 +175,72 @@
     text-overflow: ellipsis;
     width: 100%;
 }
+
+/* ============================================================
+   TV shell: nav as a top bar, content owns the whole frame
+   ============================================================ */
+html.tv-shell .side-nav {
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 16px 44px;
+    background: transparent;
+    border-right: none;
+    box-shadow: none;
+}
+html.tv-shell .side-nav ul {
+    flex-direction: row;
+    flex: 1 1 auto;
+    margin-left: 20px;
+    align-items: center;
+}
+html.tv-shell .side-nav ul > li + li {
+    margin-top: 0;
+    margin-left: 8px;
+}
+html.tv-shell .nav-brand {
+    align-self: center;
+    width: 56px;
+    height: 56px;
+    margin-left: 0;
+}
+html.tv-shell .nav-item {
+    min-height: 58px;
+    padding: 12px 18px;
+}
+html.tv-shell .nav-text {
+    opacity: 1;
+    font-size: 21px;
+}
+html.tv-shell .side-nav li.nav-bottom {
+    margin-left: auto;
+}
+html.tv-shell .nav-user {
+    margin-left: 20px;
+}
+html.tv-shell .content-area {
+    margin-left: 0;
+    width: 100%;
+    padding-top: 92px;
+    box-sizing: border-box;
+}
+/* Shelves run off the right edge: a partial card at the frame is what makes the row read as
+   wider than the screen instead of a box that ends inside it. */
+html.tv-shell .content-rows {
+    padding-right: 0;
+}
+html.tv-shell .content-row {
+    margin-right: -44px;
+}
+html.tv-shell .content-row .row-scroll {
+    padding-right: 0;
+}
+/* The windowed grid mounts cards for a fixed column count, so the container is pinned to the
+   width of five film cards (or four channel cards): same width, same 20px gutter. */
+html.tv-shell .browse-content.grid-view {
+    box-sizing: content-box;
+    max-width: 1204px;
+}

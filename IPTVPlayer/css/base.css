@@ -178,3 +178,30 @@ body:focus, #app:focus, main:focus {
     clip: rect(0, 0, 0, 0);
     border: 0;
 }
+
+/* ---- Spotlight: the focused poster as a wash behind the page (TV shell) ---- */
+#main-shell > .spotlight {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    opacity: 0;
+    transform: scale(1.16);
+    transition: opacity 260ms ease-out;
+}
+#main-shell > .spotlight.is-on {
+    opacity: 0.22;
+}
+html.tv-shell .content-area {
+    position: relative;
+    z-index: 1;
+}
+html.tv-shell .side-nav {
+    z-index: 120;
+}

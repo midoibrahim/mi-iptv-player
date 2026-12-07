@@ -58,7 +58,16 @@ window.IPTV.Images = {
     _resolved: {},
     _resolvedKeys: [],
     _scheme: {},
-    _stats: { attached: 0, loaded: 0, failed: 0, requests: 0, panelUrls: 0, constructed: 0, fromDisk: 0 },
+    _stats: { attached: 0, loaded: 0, failed: 0, requests: 0, panelUrls: 0, constructed: 0, fromDisk: 0, fromNetwork: 0 },
+    // Posters painted straight from the panel. They get their own cap: the ladder's cap never
+    // applied to this path, which is how one grid asked the panel for forty posters at once.
+    DIRECT_MAX_INFLIGHT_DESKTOP: 8,
+    DIRECT_MAX_INFLIGHT_TV: 6,
+    _directInflight: 0,
+    _directJobs: [],
+    // Whether a host lets us read a poster's bytes (CORS): true means one fetch per poster that
+    // is both the paint and the cache entry, false means the <img> path and no second download.
+    _cors: {},
 
     _isTv() {
         const P = window.IPTV && window.IPTV.Platform;
@@ -124,13 +133,16 @@ window.IPTV.Images = {
             panelUrls: this._stats.panelUrls,
             constructed: this._stats.constructed,
             fromDisk: this._stats.fromDisk,
+            fromNetwork: this._stats.fromNetwork,
             inflight: this._inflight,
+            directInflight: this._directInflight,
+            directQueued: this._directJobs.length,
             queued: this._jobs.length
         };
     },
 
     resetStats() {
-        this._stats = { attached: 0, loaded: 0, failed: 0, requests: 0, panelUrls: 0, constructed: 0, fromDisk: 0 };
+        this._stats = { attached: 0, loaded: 0, failed: 0, requests: 0, panelUrls: 0, constructed: 0, fromDisk: 0, fromNetwork: 0 };
     },
 
     _pageIsSecure() {
@@ -379,7 +391,7 @@ window.IPTV.Images = {
     /** Stores the bytes of a poster that just loaded, honouring the provider's cache headers. */
     _keepOnDisk(src, img) {
         const PC = window.IPTV && window.IPTV.PosterCache;
-        if (!PC || !/^https?:/i.test(src) || img.__stored) return;
+        if (!PC || !/^https?:/i.test(src) || img.__stored || img.__diskUrl) return;
         img.__stored = true;
         if (typeof fetch !== 'function') return;
         fetch(src, { cache: 'default', credentials: 'omit' }).then((res) => {
@@ -396,6 +408,10 @@ window.IPTV.Images = {
      * pool decides how many run at once, exactly as it did before 1.1.0. The ladder in
      * attach() only takes over for a poster whose first load actually fails.
      */
+    directLimit() {
+        return this._isTv() ? this.DIRECT_MAX_INFLIGHT_TV : this.DIRECT_MAX_INFLIGHT_DESKTOP;
+    },
+
     direct(img, url, conn, onFail) {
         if (!img) {
             if (onFail) onFail();
@@ -412,46 +428,167 @@ window.IPTV.Images = {
         const raw = String(url == null ? '' : url).trim();
         if (src === raw) this._stats.panelUrls++; else this._stats.constructed++;
         try { img.referrerPolicy = 'no-referrer'; } catch (e) {}
+
+        const job = {
+            img: img, url: url, src: src, conn: conn,
+            onFail: onFail, createdAt: Date.now(), cancelled: false
+        };
+        img._directJob = job;
+
+        const diag = window.IPTV && window.IPTV.Diag;
+        if (diag && diag.setUrl) diag.setUrl(img, src);
+
+        // Cache first. The old order asked the panel first and swapped to the stored blob
+        // afterwards, so every launch re-downloaded every poster and the cache saved nothing.
+        const PC = window.IPTV && window.IPTV.PosterCache;
+        if (PC && /^https?:/i.test(src)) {
+            PC.get(src).then((blob) => {
+                if (job.cancelled || !img.isConnected) return;
+                if (blob) this._paintFromDisk(job, blob);
+                else this._enqueueDirect(job);
+            }).catch(() => {
+                if (!job.cancelled) this._enqueueDirect(job);
+            });
+        } else {
+            this._enqueueDirect(job);
+        }
+    },
+
+    /** A stored poster: painted from its bytes, never from the panel. */
+    _paintFromDisk(job, blob) {
+        const img = job.img;
+        let url = null;
+        try {
+            if (img.__diskUrl) URL.revokeObjectURL(img.__diskUrl);
+            url = URL.createObjectURL(blob);
+            img.__diskUrl = url;
+        } catch (e) {
+            this._enqueueDirect(job);
+            return;
+        }
         img.onload = () => {
             img.onload = null;
             img.onerror = null;
-            this._remember(url, src);
             this._stats.loaded++;
             try { img.style.display = ''; } catch (e) {}
             try { if (img.classList && img.classList.add) img.classList.add('is-loaded'); } catch (e) {}
-            this._keepOnDisk(src, img);
         };
         img.onerror = () => {
             img.onload = null;
             img.onerror = null;
-            this._stats.failed++;
-            // The URL the panel gave did not load: now, and only now, walk the ladder.
-            this.attach(img, url, conn, onFail);
+            try { if (img.__diskUrl) URL.revokeObjectURL(img.__diskUrl); } catch (e) {}
+            img.__diskUrl = null;
+            this._enqueueDirect(job);
         };
-        try { img.src = src; } catch (e) {}
-        this._stats.requests++;
-        // A poster we already have on disk replaces the network image the moment it is read, so
-        // a relaunch paints from disk instead of downloading the same artwork again.
-        const PC = window.IPTV && window.IPTV.PosterCache;
-        if (PC && /^https?:/i.test(src)) {
-            PC.get(src).then((blob) => {
-                if (!blob || !img.isConnected) return;
-                try {
-                    if (img.__diskUrl) URL.revokeObjectURL(img.__diskUrl);
-                    img.__diskUrl = URL.createObjectURL(blob);
-                    this._stats.fromDisk++;
-                    img.src = img.__diskUrl;
-                } catch (e) {}
-            }).catch(() => {});
-        }
-        const diag = window.IPTV && window.IPTV.Diag;
-        if (diag && diag.setUrl) diag.setUrl(img, src);
+        this._stats.fromDisk++;
+        this._remember(job.url, job.src);
+        try { img.src = url; } catch (e) { this._enqueueDirect(job); }
     },
 
-    /** Stores the bytes of a poster that just loaded, honouring the provider's cache headers. */
+    _enqueueDirect(job) {
+        if (!job || job.cancelled || !job.img) return;
+        this._directJobs.push(job);
+        this._pumpDirect();
+    },
+
+    /** Starts posters up to the cap, visible ones first. */
+    _pumpDirect() {
+        const cap = this.directLimit();
+        while (this._directInflight < cap && this._directJobs.length) {
+            let pick = -1;
+            for (let i = 0; i < this._directJobs.length; i++) {
+                const j = this._directJobs[i];
+                if (!j || j.cancelled || !j.img || j.img.isConnected === false) {
+                    this._directJobs.splice(i, 1);
+                    i--;
+                    continue;
+                }
+                if (this._isVisible(j.img)) { pick = i; break; }
+            }
+            if (pick === -1) pick = 0;
+            const job = this._directJobs.splice(pick, 1)[0];
+            if (!job || job.cancelled || !job.img || job.img.isConnected === false) continue;
+            this._startDirect(job);
+        }
+    },
+
+    _startDirect(job) {
+        const img = job.img;
+        this._directInflight++;
+        let settled = false;
+        const release = (ok) => {
+            if (settled) return false;
+            settled = true;
+            if (job.timer) { clearTimeout(job.timer); job.timer = null; }
+            this._directInflight = Math.max(0, this._directInflight - 1);
+            if (ok) this._remember(job.url, job.src);
+            this._noteResult(ok);
+            this._pumpDirect();
+            return true;
+        };
+
+        // A poster that never answers must not hold a slot for ever: it drops to the ladder,
+        // which retries and finally leaves the card with its named tile.
+        job.timer = setTimeout(() => {
+            if (!release(false)) return;
+            this.attach(img, job.url, job.conn, job.onFail);
+        }, this.deadlineMs({ index: 0 }));
+
+        img.onload = () => {
+            img.onload = null;
+            img.onerror = null;
+            if (!release(true)) return;
+            this._stats.loaded++;
+            try { img.style.display = ''; } catch (e) {}
+            try { if (img.classList && img.classList.add) img.classList.add('is-loaded'); } catch (e) {}
+        };
+        img.onerror = () => {
+            img.onload = null;
+            img.onerror = null;
+            if (!release(false)) return;
+            this._stats.failed++;
+            this.attach(img, job.url, job.conn, job.onFail);
+        };
+
+        const host = this._origin(job.src);
+        // One download per poster. Where the host allows a cross-origin read, the single fetch
+        // is both the paint and the cache entry; where it does not, the <img> path is used and
+        // no second request is spent on a cache entry that could never be written.
+        if (this._cors[host] === false || typeof fetch !== 'function') {
+            this._stats.requests++;
+            try { img.src = job.src; } catch (e) {}
+            return;
+        }
+        this._stats.requests++;
+        fetch(job.src, { cache: 'default', credentials: 'omit' }).then((res) => {
+            if (!res || !res.ok) throw new Error('http ' + (res && res.status));
+            const PC = window.IPTV && window.IPTV.PosterCache;
+            const ttl = PC ? PC.ttlFromHeaders(res.headers) : null;
+            return res.blob().then((blob) => {
+                this._cors[host] = true;
+                if (PC && ttl !== 0) PC.put(job.src, blob, ttl);
+                return blob;
+            });
+        }).then((blob) => {
+            if (job.cancelled || !img.isConnected) return;
+            let url = null;
+            try { url = URL.createObjectURL(blob); } catch (e) { url = null; }
+            if (!url) { img.src = job.src; return; }
+            img.__diskUrl = url;
+            this._stats.fromNetwork++;
+            img.src = url;
+        }).catch(() => {
+            if (job.cancelled) return;
+            // Not readable cross-origin (or the fetch failed): use the <img> path from now on.
+            this._cors[host] = false;
+            this._stats.requests++;
+            try { img.src = job.src; } catch (e) {}
+        });
+    },
+
     _keepOnDisk(src, img) {
         const PC = window.IPTV && window.IPTV.PosterCache;
-        if (!PC || !/^https?:/i.test(src) || img.__stored) return;
+        if (!PC || !/^https?:/i.test(src) || img.__stored || img.__diskUrl) return;
         img.__stored = true;
         if (typeof fetch !== 'function') return;
         fetch(src, { cache: 'default', credentials: 'omit' }).then((res) => {

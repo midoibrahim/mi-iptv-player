@@ -412,3 +412,25 @@ html.tv-shell .setting-row[tabindex]:focus {
     background: var(--bg-surface-hover);
     box-shadow: 0 0 0 3px var(--border-focus);
 }
+
+/* ============================================================
+   TV shell: page titles sit below the bar at rest
+   The bar is 126px tall, and only the browse screens were ever given a top offset for it.
+   Favorites, Search and Settings put their heading at y=44 and the detail screens put their
+   own back row at 44/48, so those titles were painted under the bar. Each screen now starts
+   clear of the bar, and the scrim only covers content that has scrolled up beneath it.
+   ============================================================ */
+html.tv-shell #section-favorites,
+html.tv-shell #section-search,
+html.tv-shell #section-settings {
+    padding-top: 93px;
+}
+html.tv-shell #movie-detail-screen .md-top {
+    top: 146px;
+}
+html.tv-shell #movie-detail-screen .md-body {
+    top: 278px;
+}
+html.tv-shell #series-detail-screen {
+    padding-top: 146px;
+}

@@ -172,6 +172,11 @@ class IPTVApp {
                     (!window.IPTV.SpatialNav || window.IPTV.SpatialNav.isFocusable(sec._lastFocusedEl, activeRoot))) {
                     target = sec._lastFocusedEl;
                 }
+                // A failed section has only its Retry panel to act on, so the D-pad lands there
+                // instead of on an empty category list.
+                if (!target) {
+                    target = sec.querySelector('.browse-content .error-state-retry');
+                }
                 if (!target) {
                     target = sec.querySelector('.category-item.active, .category-item, .card, .theme-swatch-card.active, .btn-primary, button:not([disabled])')
                         || Array.from(sec.querySelectorAll('[tabindex="0"], button, select')).find(el => el.tagName !== 'INPUT');
@@ -437,11 +442,45 @@ class IPTVApp {
      * Says which catalog sections the provider did not answer for. The old behaviour was silence:
      * a timed-out list looked exactly like a provider with no movies.
      */
+    _sectionLabel(section) {
+        return section === 'live' ? 'Live TV' : (section === 'movies' ? 'Movies' : 'Series');
+    }
+
     _warnFailedSections(failed) {
         if (!failed || !failed.length) return;
-        const names = failed.map((s) => (s === 'live' ? 'Live TV' : (s === 'movies' ? 'Movies' : 'Series')));
+        const names = failed.map((s) => this._sectionLabel(s));
         console.warn('[App] Catalog sections did not load:', failed.join(', '));
-        this.toast(names.join(' and ') + ' did not load from the provider. Reopen the app to try again.', 6000);
+        this.toast(names.join(' and ') + ' did not load from the provider.', 6000);
+        // A toast is easy to miss and impossible to act on. Each failed section also gets an
+        // in-place panel with a Retry that re-fetches without leaving the screen.
+        failed.forEach((section) => {
+            const view = this.browseViews && this.browseViews[section];
+            if (view && typeof view.showError === 'function') {
+                view.showError(this._sectionLabel(section) + ' did not load', () => this._retrySection(section));
+            }
+        });
+    }
+
+    async _retrySection(section) {
+        const conn = this.store.getConnection();
+        if (!conn) return;
+        this.showLoading('Retrying ' + this._sectionLabel(section) + '…');
+        try {
+            const data = await this._fetchCatalogFromNetwork(conn, (msg) => this.setLoadingText(msg));
+            this.hideLoading();
+            const failed = (data && Array.isArray(data.failedSections)) ? data.failedSections : [];
+            if (failed.indexOf(section) !== -1) {
+                this._warnFailedSections([section]);
+                this.toast(this._sectionLabel(section) + ' still did not load.', 5000);
+                return;
+            }
+            this._applyCatalogData(conn, data, false);
+            this.toast(this._sectionLabel(section) + ' loaded.', 3000);
+        } catch (err) {
+            this.hideLoading();
+            this._warnFailedSections([section]);
+            this.toast('Retry failed: ' + (err && err.message ? err.message : 'unknown error'), 5000);
+        }
     }
 
     async connect(conn) {

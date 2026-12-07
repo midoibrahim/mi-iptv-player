@@ -53,6 +53,7 @@ window.IPTV.BrowseView = class {
         this.selectedCategory = 'all';
         this._rowsShowAll = false;
         this._isRendered = false;
+        this._errorActive = false;
 
         // Only render immediately if this section is currently visible on screen
         if (this.sectionEl && this.sectionEl.classList.contains('active')) {
@@ -62,6 +63,7 @@ window.IPTV.BrowseView = class {
 
     clear() {
         this._rowsShowAll = false;
+        this._errorActive = false;
         if (this._catChunkTimer) {
             clearTimeout(this._catChunkTimer);
             this._catChunkTimer = null;
@@ -391,6 +393,13 @@ window.IPTV.BrowseView = class {
             countHeader.textContent = `${this._filteredItems.length} ${this.unitName}`;
         }
 
+        // A failed section keeps its Retry panel until data actually arrives; a category or
+        // view-mode change must not swap it for an "empty" grid.
+        if (this._errorActive) {
+            this._renderErrorPanel();
+            return;
+        }
+
         content.className = `browse-content ${this.viewMode === 'grid' ? 'grid-view' : 'rows-view'}`;
         content.scrollTop = 0;
 
@@ -402,6 +411,54 @@ window.IPTV.BrowseView = class {
             this._renderRows(content, this._filteredItems);
         } else {
             this._renderGrid(content, this._filteredItems);
+        }
+    }
+
+    /**
+     * In-place failure panel: says which section failed and offers a Retry that re-runs just
+     * that fetch. The rest of the app stays usable, which a toast alone cannot do.
+     */
+    showError(title, onRetry) {
+        if (!this.sectionEl) return;
+        this._errorTitle = title || (this.title + ' did not load');
+        this._errorRetry = typeof onRetry === 'function' ? onRetry : null;
+        this._errorActive = true;
+        // The section may never have been opened, so its shell (and the .browse-content host)
+        // does not exist yet. Build it first, otherwise the panel has nowhere to go.
+        this.ensureRendered();
+        this._renderErrorPanel();
+    }
+
+    _renderErrorPanel() {
+        const container = this.sectionEl.querySelector('.browse-content');
+        if (!container) return;
+        container.className = 'browse-content grid-view';
+        container.innerHTML =
+            '<div class="error-state">' +
+            '<span class="error-state-icon" aria-hidden="true">!</span>' +
+            '<p class="error-state-title">' + this._errorTitle + '</p>' +
+            '<p class="error-state-desc">The provider did not answer. Your other sections still work.</p>' +
+            '<button class="btn-primary error-state-retry" tabindex="0">Retry</button>' +
+            '</div>';
+        const btn = container.querySelector('.error-state-retry');
+        if (btn) {
+            btn.onclick = () => {
+                if (!this._errorRetry) return;
+                btn.textContent = 'Retrying…';
+                btn.disabled = true;
+                this._errorRetry();
+            };
+            // A remote has no pointer: put the D-pad on Retry, but only when this is the section
+            // on screen. Retry twice because the section's own focus routine runs on navigation.
+            if (this.sectionEl.classList.contains('active')) {
+                const grab = () => {
+                    const nav = window.IPTV.SpatialNav;
+                    if (nav && typeof nav.focusElement === 'function') nav.focusElement(btn);
+                    else { try { btn.focus(); } catch (e) {} }
+                };
+                setTimeout(grab, 80);
+                setTimeout(grab, 400);
+            }
         }
     }
 

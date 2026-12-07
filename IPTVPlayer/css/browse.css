@@ -122,12 +122,12 @@
     align-items: center;
     justify-content: space-between;
     min-height: 64px;
-    padding: 14px 20px;
+    padding: 14px 14px;
     border-radius: var(--radius);
     background: transparent;
     border: 2px solid transparent;
     color: var(--text);
-    font-size: 22px;
+    font-size: 21px;
     line-height: 1.25;
     font-weight: 600;
     cursor: pointer;
@@ -141,7 +141,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-right: 12px;
+    margin-right: 8px;
 }
 
 .category-item:hover {
@@ -175,13 +175,13 @@
 }
 
 .category-item-count {
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     background: var(--bg-input);
     color: var(--text-dim);
     border: 1px solid var(--border-subtle);
-    padding: 4px 12px;
+    padding: 4px 10px;
     border-radius: var(--radius-full);
     flex-shrink: 0;
 }
@@ -752,4 +752,52 @@
     font-size: 26px;
     font-weight: 700;
     cursor: pointer;
+}
+
+/* ---- In-place failure panel (catalog section did not load) ---- */
+.error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 120px 40px;
+    text-align: center;
+}
+.error-state-icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 2px solid var(--danger-border);
+    background: var(--danger-surface);
+    color: var(--danger);
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 68px;
+    margin-bottom: 26px;
+}
+.error-state-title {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--text-bright);
+    margin-bottom: 12px;
+}
+.error-state-desc {
+    font-size: 22px;
+    color: var(--text-muted);
+    margin-bottom: 30px;
+    max-width: 720px;
+    line-height: 1.5;
+}
+
+/* The accent-on-accent focus border is invisible in most themes, so the one action on the
+   failure panel gets a bright ring and a lift that reads from across the room. */
+.error-state-retry:focus {
+    border-color: var(--text-bright);
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.32);
+    transform: scale(1.06);
+    outline: none;
+}
+.error-state-retry:disabled {
+    opacity: 0.7;
+    cursor: default;
 }

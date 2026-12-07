@@ -66,7 +66,7 @@
 
 .md-body {
     position: absolute;
-    top: 190px;
+    top: 176px;
     left: 56px;
     right: 120px;
     display: flex;
@@ -144,4 +144,47 @@
 }
 .md-actions > button + button {
     margin-left: 20px;
+}
+
+/* ---- Related titles under the actions ---- */
+.md-related {
+    margin-top: 40px;
+    display: none;
+}
+.md-related.visible {
+    display: block;
+}
+.md-related h3 {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-bright);
+    margin-bottom: 14px;
+}
+.md-related-row {
+    padding: 10px 4px 18px;
+    max-width: 1500px;
+}
+.md-related-row > .card + .card {
+    margin-left: 22px;
+}
+/* Smaller than a browse card: the related row has to fit under the actions on a 1080 canvas. */
+.md-related-row .card {
+    width: 176px;
+    height: 344px;
+    max-height: 344px;
+}
+.md-related-row .card-poster,
+.md-related-row .card-poster-fallback {
+    height: 264px;
+    border-radius: var(--radius);
+}
+.md-related-row .card-info {
+    min-height: 74px;
+    padding: 10px 2px 0;
+}
+.md-related-row .card-title {
+    font-size: 20px;
+}
+.md-related-row .card-sub {
+    font-size: 17px;
 }

@@ -35,6 +35,42 @@ window.IPTV.MovieDetailView = {
         }
     },
 
+    /**
+     * "More like this" from the catalog already on the device: same category first, then any
+     * other title when the category is thin. No request, so it cannot delay the screen.
+     */
+    _renderRelated(item) {
+        const wrap = document.getElementById('movie-related');
+        const row = document.getElementById('movie-related-row');
+        if (!wrap || !row) return;
+        const store = window.IPTV.CatalogStore;
+        const card = window.IPTV.Card;
+        if (!store || !card || typeof store.getMovies !== 'function') {
+            wrap.classList.remove('visible');
+            return;
+        }
+        const all = store.getMovies() || [];
+        const currentId = String(item.stream_id || item.id || '');
+        const others = all.filter((m) => String(m.stream_id || m.id || '') !== currentId);
+        const sameCategory = item.category ? others.filter((m) => m.category === item.category) : [];
+        const picks = sameCategory.length >= 4 ? sameCategory.slice(0, 12) : others.slice(0, 12);
+
+        row.innerHTML = '';
+        if (!picks.length) {
+            wrap.classList.remove('visible');
+            return;
+        }
+        picks.forEach((movie) => {
+            const el = card.create(movie, 'movie', {
+                isFavorite: store.isFavorite(movie),
+                onClick: (picked) => this.open(picked)
+            });
+            row.appendChild(el);
+        });
+        row.scrollLeft = 0;
+        wrap.classList.add('visible');
+    },
+
     _savedPosition(item) {
         try {
             const conn = window.IPTV.CatalogStore ? window.IPTV.CatalogStore.getConnection() : null;
@@ -116,6 +152,8 @@ window.IPTV.MovieDetailView = {
             source.textContent = (conn && (conn.name || conn.server)) ? (conn.name || conn.server) : '';
             source.style.display = source.textContent ? 'inline-flex' : 'none';
         }
+
+        this._renderRelated(item);
 
         this.screen.classList.add('active');
         const playBtn = document.getElementById('movie-play-btn');

@@ -200,7 +200,12 @@ html.tv-shell .side-nav ul {
 }
 html.tv-shell .side-nav ul > li + li {
     margin-top: 0;
-    margin-left: 8px;
+    margin-left: 16px;
+}
+/* The sibling rule above outranked the rail's own auto margin, so Settings sat hard against
+   Search instead of on the right end of the bar. Restored at a specificity that wins. */
+html.tv-shell .side-nav ul > li.nav-bottom {
+    margin-left: auto;
 }
 html.tv-shell .nav-brand {
     align-self: center;
@@ -244,11 +249,11 @@ html.tv-shell .category-sidebar {
    bar must not wash the labels out. */
 html.tv-shell .side-nav {
     background: linear-gradient(to bottom,
-        rgba(0, 0, 0, 0.97) 0%,
-        rgba(0, 0, 0, 0.95) 44%,
-        rgba(0, 0, 0, 0.86) 66%,
-        rgba(0, 0, 0, 0.52) 88%,
-        rgba(0, 0, 0, 0.18) 100%);
+        rgba(0, 0, 0, 0.995) 0%,
+        rgba(0, 0, 0, 0.99) 58%,
+        rgba(0, 0, 0, 0.93) 74%,
+        rgba(0, 0, 0, 0.55) 90%,
+        rgba(0, 0, 0, 0.14) 100%);
 }
 html.tv-shell .side-nav::after {
     content: '';

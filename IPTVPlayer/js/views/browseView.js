@@ -77,7 +77,14 @@ window.IPTV.BrowseView = class {
         this._renderedCatCount = 0;
         this._winStartRow = -1;
         this._winEndRow = -1;
-        if (this._mountedCards) this._mountedCards.clear();
+        if (this._mountedCards) {
+            if (window.IPTV.Images && typeof window.IPTV.Images.cancel === 'function') {
+                for (const [, card] of this._mountedCards.entries()) {
+                    if (card && card._img) window.IPTV.Images.cancel(card._img);
+                }
+            }
+            this._mountedCards.clear();
+        }
         if (this._winRaf && typeof cancelAnimationFrame === 'function') {
             cancelAnimationFrame(this._winRaf);
             this._winRaf = null;
@@ -86,6 +93,12 @@ window.IPTV.BrowseView = class {
         this._savedContentScrollTop = 0;
         this._isRendered = false;
         if (this.sectionEl) {
+            if (window.IPTV.Card && typeof window.IPTV.Card.unobserveSubtree === 'function') {
+                window.IPTV.Card.unobserveSubtree(this.sectionEl);
+            }
+            if (window.IPTV.Images && typeof window.IPTV.Images.cancelSubtree === 'function') {
+                window.IPTV.Images.cancelSubtree(this.sectionEl);
+            }
             this.sectionEl._lastFocusedEl = null;
             this.sectionEl._lastFocusedCard = null;
             this.sectionEl._lastFocusedCategory = null;
@@ -116,7 +129,20 @@ window.IPTV.BrowseView = class {
         this._winStartRow = -1;
         this._winEndRow = -1;
         this._gridStage = null;
-        if (this._mountedCards) this._mountedCards.clear();
+        if (this._mountedCards) {
+            if (window.IPTV.Images && typeof window.IPTV.Images.cancel === 'function') {
+                for (const [, card] of this._mountedCards.entries()) {
+                    if (card && card._img) window.IPTV.Images.cancel(card._img);
+                }
+            }
+            this._mountedCards.clear();
+        }
+        if (window.IPTV.Card && typeof window.IPTV.Card.unobserveSubtree === 'function') {
+            window.IPTV.Card.unobserveSubtree(content);
+        }
+        if (window.IPTV.Images && typeof window.IPTV.Images.cancelSubtree === 'function') {
+            window.IPTV.Images.cancelSubtree(content);
+        }
         if (content.classList) content.classList.remove('is-windowed');
         if (content.style) {
             content.style.paddingTop = '';
@@ -491,8 +517,8 @@ window.IPTV.BrowseView = class {
             viewportHeight,
             basePadTop: 14,
             basePadBottom: 56,
-            overscanBefore: isTv ? 2 : 3,
-            overscanAfter: isTv ? 3 : 4
+            overscanBefore: 1,
+            overscanAfter: 1
         };
     }
 
@@ -656,8 +682,18 @@ window.IPTV.BrowseView = class {
             }
         } else {
             for (const [, card] of this._mountedCards.entries()) {
-                if (card._img && window.IPTV.Card && window.IPTV.Card._parkPoster) {
-                    window.IPTV.Card._parkPoster(card._img, (card._item && (card._item.poster || card._item.logo)) || '');
+                if (card._img) {
+                    const url = (card._item && (card._item.poster || card._item.logo)) || '';
+                    const parked = window.IPTV.Card && window.IPTV.Card._parkPoster
+                        ? window.IPTV.Card._parkPoster(card._img, url)
+                        : false;
+                    if (!parked) {
+                        if (window.IPTV.Images && window.IPTV.Images.cancel) window.IPTV.Images.cancel(card._img);
+                        card._img.onerror = null;
+                        if (typeof card._img.removeAttribute === 'function') {
+                            card._img.removeAttribute('src');
+                        }
+                    }
                 }
             }
             stage.innerHTML = '';
@@ -702,6 +738,12 @@ window.IPTV.BrowseView = class {
         if (container.style) {
             container.style.paddingTop = '';
             container.style.paddingBottom = '';
+        }
+        if (window.IPTV.Card && typeof window.IPTV.Card.unobserveSubtree === 'function') {
+            window.IPTV.Card.unobserveSubtree(container);
+        }
+        if (window.IPTV.Images && typeof window.IPTV.Images.cancelSubtree === 'function') {
+            window.IPTV.Images.cancelSubtree(container);
         }
         container.innerHTML = '';
         if (items.length === 0) {

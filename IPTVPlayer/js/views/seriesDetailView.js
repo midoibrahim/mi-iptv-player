@@ -90,9 +90,16 @@ window.IPTV.SeriesDetailView = {
         this.updateFavoriteState();
         
         const posterEl = document.getElementById('series-poster');
+        if (window.IPTV.Images && typeof window.IPTV.Images.cancel === 'function') {
+            window.IPTV.Images.cancel(posterEl);
+        }
         posterEl.style.display = seriesInfo.poster ? 'block' : 'none';
         if (seriesInfo.poster && window.IPTV.Images) {
-            window.IPTV.Images.attach(posterEl, seriesInfo.poster, null, function() { posterEl.style.display = 'none'; });
+            if (typeof window.IPTV.Images.direct === 'function') {
+                window.IPTV.Images.direct(posterEl, seriesInfo.poster, null, function() { posterEl.style.display = 'none'; });
+            } else {
+                window.IPTV.Images.attach(posterEl, seriesInfo.poster, null, function() { posterEl.style.display = 'none'; });
+            }
         } else {
             posterEl.src = seriesInfo.poster || '';
             posterEl.onerror = function() { this.style.display = 'none'; };
@@ -180,6 +187,9 @@ window.IPTV.SeriesDetailView = {
     renderEpisodesList(seriesInfo, episodes, seasonNum) {
         this.currentSeasonNum = String(seasonNum);
         const grid = document.getElementById('series-episodes-list');
+        if (window.IPTV.Images && typeof window.IPTV.Images.cancelSubtree === 'function') {
+            window.IPTV.Images.cancelSubtree(grid);
+        }
         grid.innerHTML = '';
 
         if (window.IPTV.DownloadManager && window.IPTV.DownloadManager.isDesktop) {
@@ -241,8 +251,11 @@ window.IPTV.SeriesDetailView = {
                 img.className = 'episode-thumb';
                 img.alt = '';
                 img.decoding = 'async';
+                img.loading = 'lazy';
                 const hideThumb = function() { img.style.display = 'none'; };
-                if (window.IPTV.Images) {
+                if (window.IPTV.Images && typeof window.IPTV.Images.direct === 'function') {
+                    window.IPTV.Images.direct(img, thumb, null, hideThumb);
+                } else if (window.IPTV.Images) {
                     window.IPTV.Images.attach(img, thumb, null, hideThumb);
                 } else {
                     img.onerror = hideThumb;
@@ -406,9 +419,17 @@ window.IPTV.SeriesDetailView = {
         const tabsContainer = document.getElementById('series-seasons-tabs');
         if (tabsContainer) tabsContainer.innerHTML = '';
         const episodesGrid = document.getElementById('series-episodes-list');
-        if (episodesGrid) episodesGrid.innerHTML = '';
+        if (episodesGrid) {
+            if (window.IPTV.Images && typeof window.IPTV.Images.cancelSubtree === 'function') {
+                window.IPTV.Images.cancelSubtree(episodesGrid);
+            }
+            episodesGrid.innerHTML = '';
+        }
         const posterEl = document.getElementById('series-poster');
         if (posterEl) {
+            if (window.IPTV.Images && typeof window.IPTV.Images.cancel === 'function') {
+                window.IPTV.Images.cancel(posterEl);
+            }
             if (typeof posterEl.removeAttribute === 'function') posterEl.removeAttribute('src');
             posterEl.style.display = 'none';
         }

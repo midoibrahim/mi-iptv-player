@@ -118,23 +118,32 @@ window.IPTV.MovieDetailView = {
         if (favText) favText.textContent = isFav ? 'Remove from Favorites' : 'Add to Favorites';
     },
 
-    _setPoster(url) {
+    _setPoster(url, backdropUrl) {
         const poster = document.getElementById('movie-poster');
         const backdrop = document.getElementById('movie-detail-backdrop');
+        const bgUrl = backdropUrl || url || '';
+        const Img = window.IPTV && window.IPTV.Images;
         if (poster) {
+            if (Img && typeof Img.cancel === 'function') Img.cancel(poster);
             poster.style.display = url ? 'block' : 'none';
-            if (url && window.IPTV.Images) {
-                window.IPTV.Images.attach(poster, url, null, () => { poster.style.display = 'none'; });
+            if (url && Img && typeof Img.direct === 'function') {
+                Img.direct(poster, url, null, () => { poster.style.display = 'none'; });
+            } else if (url && Img) {
+                Img.attach(poster, url, null, () => { poster.style.display = 'none'; });
             } else if (url) {
                 poster.src = url;
                 poster.onerror = function () { this.style.display = 'none'; };
             }
         }
         if (backdrop) {
-            if (url && window.IPTV.Images) {
-                window.IPTV.Images.attach(backdrop, url, null, () => { backdrop.style.display = 'none'; });
-            } else if (url) {
-                backdrop.src = url;
+            if (Img && typeof Img.cancel === 'function') Img.cancel(backdrop);
+            backdrop.style.display = bgUrl ? '' : 'none';
+            if (bgUrl && Img && typeof Img.direct === 'function') {
+                Img.direct(backdrop, bgUrl, null, () => { backdrop.style.display = 'none'; });
+            } else if (bgUrl && Img) {
+                Img.attach(backdrop, bgUrl, null, () => { backdrop.style.display = 'none'; });
+            } else if (bgUrl) {
+                backdrop.src = bgUrl;
             }
         }
     },
@@ -196,7 +205,9 @@ window.IPTV.MovieDetailView = {
             this.detail = info;
             const plot = document.getElementById('movie-plot');
             if (plot && info.plot) plot.textContent = info.plot;
-            if (info.poster) this._setPoster(info.poster);
+            if (info.poster || info.backdrop) {
+                this._setPoster(info.poster || item.stream_icon || item.poster || '', info.backdrop || info.poster || '');
+            }
             this._renderChips([
                 info.year || item.year,
                 info.genre || item.genre || item.category,
@@ -214,12 +225,22 @@ window.IPTV.MovieDetailView = {
         this.currentMovie = null;
         this.detail = null;
         const poster = document.getElementById('movie-poster');
-        if (poster && typeof poster.removeAttribute === 'function') {
-            poster.removeAttribute('src');
+        const Img = window.IPTV && window.IPTV.Images;
+        if (poster) {
+            if (Img && typeof Img.cancel === 'function') Img.cancel(poster);
+            if (typeof poster.removeAttribute === 'function') poster.removeAttribute('src');
             poster.style.display = 'none';
         }
         const backdrop = document.getElementById('movie-detail-backdrop');
-        if (backdrop && typeof backdrop.removeAttribute === 'function') backdrop.removeAttribute('src');
+        if (backdrop) {
+            if (Img && typeof Img.cancel === 'function') Img.cancel(backdrop);
+            if (typeof backdrop.removeAttribute === 'function') backdrop.removeAttribute('src');
+        }
+        const relatedRow = document.getElementById('movie-related-row');
+        if (relatedRow) {
+            if (Img && typeof Img.cancelSubtree === 'function') Img.cancelSubtree(relatedRow);
+            relatedRow.innerHTML = '';
+        }
         const mainShell = document.getElementById('main-shell');
         if (mainShell) mainShell.classList.add('active');
         if (restoreFocus && this.lastFocusedElement && document.contains(this.lastFocusedElement)) {

@@ -2,7 +2,7 @@
 
 > God node · 22 connections · `IPTVPlayer/js/hls.min.js`
 
-**Community:** [Community 16](Community_16.md)
+**Community:** [webOS Background Luna Service](webOS_Background_Luna_Service.md)
 
 ## Connections by Relation
 
@@ -24,15 +24,15 @@
 - ke() `INFERRED`
 - y() `INFERRED`
 - b() `INFERRED`
+- re() `INFERRED`
+- we() `INFERRED`
+- z() `INFERRED`
 - ee() `INFERRED`
 - J() `INFERRED`
-- re() `INFERRED`
 - te() `INFERRED`
-- we() `INFERRED`
 - w() `INFERRED`
-- z() `INFERRED`
-- q() `INFERRED`
 - W() `INFERRED`
+- q() `INFERRED`
 
 ---
 

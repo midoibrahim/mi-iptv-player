@@ -1,38 +1,35 @@
 # Community 31
 
-> 14 nodes · cohesion 0.14
+> 13 nodes · cohesion 0.27
 
 ## Key Concepts
 
-- **build.js** (16 connections) — `windows/build.js`
-- **ref_child_process** (2 connections)
-- **appDir** (1 connections) — `windows/build.js`
-- **{ execSync }** (1 connections) — `windows/build.js`
-- **expectedExe** (1 connections) — `windows/build.js`
-- **fs** (1 connections) — `windows/build.js`
-- **iconFile** (1 connections) — `windows/build.js`
-- **IGNORED_NAMES** (1 connections) — `windows/build.js`
-- **outDir** (1 connections) — `windows/build.js`
-- **packagedDir** (1 connections) — `windows/build.js`
-- **path** (1 connections) — `windows/build.js`
-- **srcDir** (1 connections) — `windows/build.js`
-- **stagedCompanion** (1 connections) — `windows/build.js`
-- **zipOutput** (1 connections) — `windows/build.js`
+- **diagnostics.js** (12 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **render()** (5 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **toggle()** (4 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **_cardsNow()** (3 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **_catalogInfo()** (3 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **_firstCardUrl()** (3 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **sample()** (3 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **startProbe()** (3 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **_build()** (2 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **_imgLine()** (1 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **init()** (1 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **note()** (1 connections) — `IPTVPlayer/js/core/diagnostics.js`
+- **setUrl()** (1 connections) — `IPTVPlayer/js/core/diagnostics.js`
 
 ## Relationships
 
-- [Community 24](Community_24.md) (2 shared connections)
-- [Community 13](Community_13.md) (1 shared connections)
-- [Community 21](Community_21.md) (1 shared connections)
+- No strong cross-community connections detected
 
 ## Source Files
 
-- `windows/build.js`
+- `IPTVPlayer/js/core/diagnostics.js`
 
 ## Audit Trail
 
-- EXTRACTED: 16 (94%)
-- INFERRED: 1 (6%)
+- EXTRACTED: 21 (100%)
+- INFERRED: 0 (0%)
 - AMBIGUOUS: 0 (0%)
 
 ---

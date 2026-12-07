@@ -1,22 +1,27 @@
 # Community 25
 
-> 15 nodes · cohesion 0.32
+> 20 nodes · cohesion 0.28
 
 ## Key Concepts
 
-- **spatialNav.js** (14 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **spatialNav.js** (20 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **isFocusable()** (12 connections) — `IPTVPlayer/js/core/spatialNav.js`
 - **focusElement()** (10 connections) — `IPTVPlayer/js/core/spatialNav.js`
-- **isFocusable()** (9 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **_navCartesian2D()** (9 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **_navGridView()** (6 connections) — `IPTVPlayer/js/core/spatialNav.js`
 - **navigate()** (6 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **_activeNavItem()** (5 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **_sidebarOrNavTarget()** (5 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **_navHorizontalRail()** (4 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **_navSideRail()** (4 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **_scrollPageToTop()** (4 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **_sidebarCategoryTarget()** (4 connections) — `IPTVPlayer/js/core/spatialNav.js`
 - **_ensureSideNavBinding()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
 - **_findFirstFocusable()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
-- **_navCartesian2D()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
 - **_navCategorySidebar()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
-- **_navGridView()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
-- **_navHorizontalRail()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
+- **_navContentTarget()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
 - **_navSeriesDetail()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
-- **_navSideRail()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
-- **2D Cartesian Spatial Navigation & Focus Memory** (2 connections) — `README.md`
+- **_verticalScroller()** (3 connections) — `IPTVPlayer/js/core/spatialNav.js`
 - **ensureVisible()** (2 connections) — `IPTVPlayer/js/core/spatialNav.js`
 - **getActiveRoot()** (2 connections) — `IPTVPlayer/js/core/spatialNav.js`
 
@@ -27,12 +32,11 @@
 ## Source Files
 
 - `IPTVPlayer/js/core/spatialNav.js`
-- `README.md`
 
 ## Audit Trail
 
-- EXTRACTED: 33 (94%)
-- INFERRED: 2 (6%)
+- EXTRACTED: 55 (98%)
+- INFERRED: 1 (2%)
 - AMBIGUOUS: 0 (0%)
 
 ---

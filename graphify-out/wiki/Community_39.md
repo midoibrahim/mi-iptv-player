@@ -1,39 +1,31 @@
 # Community 39
 
-> 10 nodes · cohesion 0.24
+> 6 nodes · cohesion 0.60
 
 ## Key Concepts
 
-- **rt()** (18 connections) — `IPTVPlayer/js/hls.min.js`
-- **Ue()** (6 connections) — `IPTVPlayer/js/hls.min.js`
-- **Ni()** (5 connections) — `IPTVPlayer/js/hls.min.js`
-- **tt()** (4 connections) — `IPTVPlayer/js/hls.min.js`
-- **it()** (3 connections) — `IPTVPlayer/js/hls.min.js`
-- **st()** (3 connections) — `IPTVPlayer/js/hls.min.js`
-- **at()** (2 connections) — `IPTVPlayer/js/hls.min.js`
-- **Gi()** (2 connections) — `IPTVPlayer/js/hls.min.js`
-- **Ii()** (2 connections) — `IPTVPlayer/js/hls.min.js`
-- **nt()** (2 connections) — `IPTVPlayer/js/hls.min.js`
+- **.startDownload()** (12 connections) — `windows/downloader.js`
+- **.startBatchDownloads()** (6 connections) — `windows/downloader.js`
+- **matchesDownloadItem()** (5 connections) — `windows/downloadUtils.js`
+- **.isDownloading()** (4 connections) — `windows/downloader.js`
+- **.selectDirectory()** (4 connections) — `windows/downloader.js`
+- **.isCompleted()** (3 connections) — `windows/downloader.js`
 
 ## Relationships
 
-- [Community 0](Community_0.md) (10 shared connections)
-- [Community 6](Community_6.md) (6 shared connections)
-- [Community 23](Community_23.md) (2 shared connections)
-- [Community 16](Community_16.md) (2 shared connections)
-- [Community 35](Community_35.md) (2 shared connections)
-- [Community 30](Community_30.md) (1 shared connections)
-- [Community 29](Community_29.md) (1 shared connections)
-- [Community 40](Community_40.md) (1 shared connections)
+- [Community 1](Community_1.md) (11 shared connections)
+- [Community 13](Community_13.md) (3 shared connections)
+- [Community 32](Community_32.md) (2 shared connections)
 
 ## Source Files
 
-- `IPTVPlayer/js/hls.min.js`
+- `windows/downloadUtils.js`
+- `windows/downloader.js`
 
 ## Audit Trail
 
-- EXTRACTED: 25 (69%)
-- INFERRED: 11 (31%)
+- EXTRACTED: 24 (96%)
+- INFERRED: 1 (4%)
 - AMBIGUOUS: 0 (0%)
 
 ---

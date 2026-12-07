@@ -2,7 +2,7 @@
 
 > God node · 24 connections · `IPTVPlayer/js/mpegts.js`
 
-**Community:** [Community 5](Community_5.md)
+**Community:** [HLS.js MSE Streaming Engine (Part 5)](HLS.js_MSE_Streaming_Engine_Part_5.md)
 
 ## Connections by Relation
 
@@ -10,8 +10,8 @@
 - [e()](e.md) `EXTRACTED`
 - t() `EXTRACTED`
 - [i()](i.md) `EXTRACTED`
-- k() `EXTRACTED`
 - [r()](r.md) `EXTRACTED`
+- k() `EXTRACTED`
 - p() `EXTRACTED`
 
 ### contains
@@ -30,8 +30,8 @@
 - l() `INFERRED`
 - c() `INFERRED`
 - [r()](r.md) `INFERRED`
-- [a()](a.md) `INFERRED`
 - d() `INFERRED`
+- [a()](a.md) `INFERRED`
 - [n()](n.md) `INFERRED`
 - [a()](a.md) `INFERRED`
 

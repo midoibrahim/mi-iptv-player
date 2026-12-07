@@ -1,39 +1,48 @@
 # Community 29
 
-> 14 nodes · cohesion 0.26
+> 40 nodes · cohesion 0.12
 
 ## Key Concepts
 
-- **webOSTV.js** (14 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **B()** (6 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **I()** (5 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **M()** (5 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **R()** (5 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **d()** (4 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **u()** (4 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **c()** (3 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **l()** (3 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **y()** (3 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **z()** (3 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **a()** (2 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **f()** (2 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
-- **N()** (2 connections) — `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
+- **images.js** (39 connections) — `IPTVPlayer/js/core/images.js`
+- **direct()** (12 connections) — `IPTVPlayer/js/core/images.js`
+- **candidates()** (11 connections) — `IPTVPlayer/js/core/images.js`
+- **_start()** (9 connections) — `IPTVPlayer/js/core/images.js`
+- **_pump()** (7 connections) — `IPTVPlayer/js/core/images.js`
+- **_attachList()** (6 connections) — `IPTVPlayer/js/core/images.js`
+- **cancel()** (6 connections) — `IPTVPlayer/js/core/images.js`
+- **_origin()** (6 connections) — `IPTVPlayer/js/core/images.js`
+- **plain()** (6 connections) — `IPTVPlayer/js/core/images.js`
+- **_clearReferrerPolicy()** (5 connections) — `IPTVPlayer/js/core/images.js`
+- **_noteResult()** (5 connections) — `IPTVPlayer/js/core/images.js`
+- **_panelBase()** (5 connections) — `IPTVPlayer/js/core/images.js`
+- **_advance()** (4 connections) — `IPTVPlayer/js/core/images.js`
+- **attach()** (4 connections) — `IPTVPlayer/js/core/images.js`
+- **_enqueue()** (4 connections) — `IPTVPlayer/js/core/images.js`
+- **_isTv()** (4 connections) — `IPTVPlayer/js/core/images.js`
+- **limit()** (4 connections) — `IPTVPlayer/js/core/images.js`
+- **maxInflight()** (4 connections) — `IPTVPlayer/js/core/images.js`
+- **_remember()** (4 connections) — `IPTVPlayer/js/core/images.js`
+- **_cachedFor()** (3 connections) — `IPTVPlayer/js/core/images.js`
+- **deadlineMs()** (3 connections) — `IPTVPlayer/js/core/images.js`
+- **_hostKey()** (3 connections) — `IPTVPlayer/js/core/images.js`
+- **_hostState()** (3 connections) — `IPTVPlayer/js/core/images.js`
+- **_markPainted()** (3 connections) — `IPTVPlayer/js/core/images.js`
+- **_nextJob()** (3 connections) — `IPTVPlayer/js/core/images.js`
+- *... and 15 more nodes in this community*
 
 ## Relationships
 
-- [Community 5](Community_5.md) (3 shared connections)
-- [Community 16](Community_16.md) (2 shared connections)
-- [Community 35](Community_35.md) (1 shared connections)
-- [Community 39](Community_39.md) (1 shared connections)
+- No strong cross-community connections detected
 
 ## Source Files
 
-- `IPTVPlayer/webOSTVjs-1.2.13/webOSTV.js`
+- `IPTVPlayer/js/core/images.js`
 
 ## Audit Trail
 
-- EXTRACTED: 27 (79%)
-- INFERRED: 7 (21%)
+- EXTRACTED: 95 (100%)
+- INFERRED: 0 (0%)
 - AMBIGUOUS: 0 (0%)
 
 ---

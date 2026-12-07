@@ -1,38 +1,43 @@
 # Community 32
 
-> 13 nodes · cohesion 0.15
+> 17 nodes · cohesion 0.15
 
 ## Key Concepts
 
-- **ln()** (11 connections) — `IPTVPlayer/js/hls.min.js`
-- **sn()** (5 connections) — `IPTVPlayer/js/hls.min.js`
-- **dn()** (4 connections) — `IPTVPlayer/js/hls.min.js`
-- **mn()** (4 connections) — `IPTVPlayer/js/hls.min.js`
-- **wn()** (4 connections) — `IPTVPlayer/js/hls.min.js`
-- **Xi()** (3 connections) — `IPTVPlayer/js/hls.min.js`
-- **en()** (2 connections) — `IPTVPlayer/js/hls.min.js`
-- **fn()** (2 connections) — `IPTVPlayer/js/hls.min.js`
-- **nn()** (2 connections) — `IPTVPlayer/js/hls.min.js`
-- **pn()** (2 connections) — `IPTVPlayer/js/hls.min.js`
-- **un()** (2 connections) — `IPTVPlayer/js/hls.min.js`
-- **yn()** (2 connections) — `IPTVPlayer/js/hls.min.js`
-- **zi()** (2 connections) — `IPTVPlayer/js/hls.min.js`
+- **DownloadPersistence** (8 connections) — `windows/downloadPersistence.js`
+- **.updateSettings()** (6 connections) — `windows/downloader.js`
+- **.constructor()** (5 connections) — `windows/downloader.js`
+- **._ensureDir()** (5 connections) — `windows/downloader.js`
+- **.getSettings()** (4 connections) — `windows/downloader.js`
+- **.flushIfDirty()** (4 connections) — `windows/downloadPersistence.js`
+- **.getAll()** (3 connections) — `windows/downloader.js`
+- **._loadHistory()** (3 connections) — `windows/downloader.js`
+- **._loadSettings()** (3 connections) — `windows/downloader.js`
+- **._saveSettings()** (3 connections) — `windows/downloader.js`
+- **.saveHistory()** (3 connections) — `windows/downloadPersistence.js`
+- **.saveSettings()** (3 connections) — `windows/downloadPersistence.js`
+- **isFfmpegAvailable()** (3 connections) — `windows/downloadUtils.js`
+- **.shutdown()** (2 connections) — `windows/downloader.js`
+- **.loadHistory()** (2 connections) — `windows/downloadPersistence.js`
+- **.loadSettings()** (2 connections) — `windows/downloadPersistence.js`
+- **.constructor()** (1 connections) — `windows/downloadPersistence.js`
 
 ## Relationships
 
-- [Community 0](Community_0.md) (13 shared connections)
-- [Community 6](Community_6.md) (6 shared connections)
-- [Community 16](Community_16.md) (1 shared connections)
-- [Community 35](Community_35.md) (1 shared connections)
+- [Community 1](Community_1.md) (12 shared connections)
+- [Community 13](Community_13.md) (4 shared connections)
+- [Community 39](Community_39.md) (2 shared connections)
 
 ## Source Files
 
-- `IPTVPlayer/js/hls.min.js`
+- `windows/downloadPersistence.js`
+- `windows/downloadUtils.js`
+- `windows/downloader.js`
 
 ## Audit Trail
 
-- EXTRACTED: 30 (91%)
-- INFERRED: 3 (9%)
+- EXTRACTED: 33 (85%)
+- INFERRED: 6 (15%)
 - AMBIGUOUS: 0 (0%)
 
 ---

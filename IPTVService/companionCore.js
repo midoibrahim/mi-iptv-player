@@ -31,10 +31,28 @@ var MIME = {
     '.css': 'text/css',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
     '.svg': 'image/svg+xml',
     '.ico': 'image/x-icon',
     '.json': 'application/json'
 };
+
+function guessProxyContentType(targetUrl, isM3u8) {
+    if (isM3u8) return 'application/vnd.apple.mpegurl';
+    var cleanPath = '';
+    try {
+        cleanPath = String(urlLib.parse(targetUrl).pathname || '').toLowerCase();
+    } catch (e) {
+        cleanPath = String(targetUrl || '').split('?')[0].toLowerCase();
+    }
+    var ext = path.extname(cleanPath);
+    if (ext && MIME[ext] && MIME[ext].indexOf('image/') === 0) {
+        return MIME[ext];
+    }
+    return 'video/mp2t';
+}
 
 var DEFAULT_PREFERRED_IFACES = [
     'wlan0',
@@ -180,8 +198,7 @@ function proxyStream(req, res, target, port, agents, redirects, allowInsecure) {
             ctype.indexOf('x-mpegurl') >= 0;
 
         var out = {
-            'Content-Type': up.headers['content-type'] ||
-                (isM3u8 ? 'application/vnd.apple.mpegurl' : 'video/mp2t'),
+            'Content-Type': up.headers['content-type'] || guessProxyContentType(target, isM3u8),
             'Access-Control-Allow-Origin': '*',
             'Access-Control-Allow-Headers': '*'
         };
@@ -249,7 +266,7 @@ function proxyStream(req, res, target, port, agents, redirects, allowInsecure) {
             return;
         }
 
-        ['content-length', 'content-range', 'accept-ranges'].forEach(function (h) {
+        ['content-length', 'content-range', 'accept-ranges', 'cache-control', 'etag', 'last-modified', 'expires'].forEach(function (h) {
             if (up.headers[h]) out[h] = up.headers[h];
         });
         res.writeHead(up.statusCode, out);

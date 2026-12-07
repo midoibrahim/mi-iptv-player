@@ -234,8 +234,13 @@ window.IPTV.PlayerOsd = {
         const logo = document.getElementById('banner-logo');
         if (logo) {
             const logoSrc = item.logo || item.poster || '';
+            if (window.IPTV.Images && typeof window.IPTV.Images.cancel === 'function') {
+                window.IPTV.Images.cancel(logo);
+            }
             logo.style.display = logoSrc ? 'block' : 'none';
-            if (logoSrc && window.IPTV.Images) {
+            if (logoSrc && window.IPTV.Images && typeof window.IPTV.Images.direct === 'function') {
+                window.IPTV.Images.direct(logo, logoSrc, null, function() { logo.style.display = 'none'; });
+            } else if (logoSrc && window.IPTV.Images) {
                 window.IPTV.Images.attach(logo, logoSrc, null, function() { logo.style.display = 'none'; });
             } else {
                 logo.src = logoSrc;

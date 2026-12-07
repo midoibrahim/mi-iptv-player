@@ -1,52 +1,51 @@
 # Community 1
 
-> 60 nodes · cohesion 0.10
+> 29 nodes · cohesion 0.21
 
 ## Key Concepts
 
-- **Downloader** (52 connections) — `windows/downloader.js`
-- **._executeDownload()** (20 connections) — `windows/downloader.js`
+- **Downloader** (45 connections) — `windows/downloader.js`
 - **._sendToRenderer()** (14 connections) — `windows/downloader.js`
 - **._processQueue()** (13 connections) — `windows/downloader.js`
 - **._serializeTask()** (12 connections) — `windows/downloader.js`
-- **.startDownload()** (12 connections) — `windows/downloader.js`
-- **._completeTask()** (11 connections) — `windows/downloader.js`
-- **._handleError()** (11 connections) — `windows/downloader.js`
-- **._runSegment()** (10 connections) — `windows/downloader.js`
-- **._abortTaskSockets()** (9 connections) — `windows/downloader.js`
-- **._attachStreamToSegment()** (9 connections) — `windows/downloader.js`
-- **._saveSegmentMeta()** (9 connections) — `windows/downloader.js`
-- **DownloadPersistence** (9 connections) — `windows/downloadPersistence.js`
-- **._handleTransientOrFatalError()** (8 connections) — `windows/downloader.js`
+- **._executeDownload()** (11 connections) — `windows/downloader.js`
+- **._completeTask()** (10 connections) — `windows/downloader.js`
+- **._abortTaskSockets()** (8 connections) — `windows/downloader.js`
+- **._handleError()** (8 connections) — `windows/downloader.js`
 - **.recoverStalledDownloads()** (7 connections) — `windows/downloader.js`
-- **._reportProgress()** (7 connections) — `windows/downloader.js`
-- **._saveHistory()** (7 connections) — `windows/downloader.js`
 - **._syncPowerSaveBlocker()** (7 connections) — `windows/downloader.js`
-- **._formatBytes()** (6 connections) — `windows/downloader.js`
+- **._handleTransientOrFatalError()** (6 connections) — `windows/downloader.js`
 - **.resumeDownload()** (6 connections) — `windows/downloader.js`
-- **._retrySegmentOrTask()** (6 connections) — `windows/downloader.js`
-- **.startBatchDownloads()** (6 connections) — `windows/downloader.js`
-- **.updateSettings()** (6 connections) — `windows/downloader.js`
+- **._saveHistory()** (6 connections) — `windows/downloader.js`
 - **.cancelDownload()** (5 connections) — `windows/downloader.js`
-- **.constructor()** (5 connections) — `windows/downloader.js`
-- *... and 35 more nodes in this community*
+- **.convertItemToMp4()** (5 connections) — `windows/downloader.js`
+- **._formatBytes()** (5 connections) — `windows/downloader.js`
+- **.pauseDownload()** (5 connections) — `windows/downloader.js`
+- **._reportProgress()** (5 connections) — `windows/downloader.js`
+- **._scheduleRetry()** (5 connections) — `windows/downloader.js`
+- **._checkStalledDownloads()** (4 connections) — `windows/downloader.js`
+- **._removeSegmentMeta()** (4 connections) — `windows/downloader.js`
+- **._runningCount()** (4 connections) — `windows/downloader.js`
+- **.clearHistory()** (3 connections) — `windows/downloader.js`
+- **.deleteDownloadedFile()** (3 connections) — `windows/downloader.js`
+- **._hasActiveWork()** (2 connections) — `windows/downloader.js`
+- *... and 4 more nodes in this community*
 
 ## Relationships
 
-- [Community 13](Community_13.md) (16 shared connections)
-- [Community 49](Community_49.md) (2 shared connections)
-- [Community 24](Community_24.md) (1 shared connections)
+- [Community 32](Community_32.md) (12 shared connections)
+- [Community 39](Community_39.md) (11 shared connections)
+- [Community 13](Community_13.md) (8 shared connections)
+- [HLS.js MSE Streaming Engine (Part 49)](HLS.js_MSE_Streaming_Engine_Part_49.md) (2 shared connections)
 
 ## Source Files
 
-- `windows/downloadPersistence.js`
-- `windows/downloadUtils.js`
 - `windows/downloader.js`
 
 ## Audit Trail
 
-- EXTRACTED: 193 (96%)
-- INFERRED: 7 (4%)
+- EXTRACTED: 119 (99%)
+- INFERRED: 1 (1%)
 - AMBIGUOUS: 0 (0%)
 
 ---

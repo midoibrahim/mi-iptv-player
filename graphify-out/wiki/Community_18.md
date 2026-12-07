@@ -8,10 +8,10 @@
 - **electron** (5 connections) — `windows/package.json`
 - **devDependencies** (3 connections) — `windows/package.json`
 - **scripts** (3 connections) — `windows/package.json`
-- **@electron/packager** (2 connections) — `windows/package.json`
 - **electron@^33.2.1** (2 connections) — `windows/package.json`
 - **@electron/packager@^18.3.6** (2 connections) — `windows/package.json`
 - **preload.js** (2 connections) — `windows/preload.js`
+- **@electron/packager** (2 connections) — `windows/package.json`
 - **author** (1 connections) — `windows/package.json`
 - **description** (1 connections) — `windows/package.json`
 - **keywords** (1 connections) — `windows/package.json`
@@ -26,7 +26,7 @@
 ## Relationships
 
 - [Community 13](Community_13.md) (1 shared connections)
-- [Community 24](Community_24.md) (1 shared connections)
+- [webOS Background Luna Service](webOS_Background_Luna_Service.md) (1 shared connections)
 
 ## Source Files
 

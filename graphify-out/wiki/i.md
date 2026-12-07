@@ -2,7 +2,7 @@
 
 > God node · 23 connections · `IPTVPlayer/js/hls.min.js`
 
-**Community:** [Community 6](Community_6.md)
+**Community:** [Electron Background Downloader](Electron_Background_Downloader.md)
 
 ## Connections by Relation
 

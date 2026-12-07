@@ -120,8 +120,8 @@ window.IPTV.M3UParser = {
 
     parseExtinf(line) {
         const result = { title: '', groupTitle: '', tvgLogo: '' };
-        const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
-        if (logoMatch) result.tvgLogo = logoMatch[1];
+        const logoMatch = line.match(/tvg-logo=(?:"([^"]*)"|'([^']*)'|([^\s,]+))/i);
+        if (logoMatch) result.tvgLogo = logoMatch[1] || logoMatch[2] || logoMatch[3] || '';
 
         const groupMatch = line.match(/group-title="([^"]*)"/i);
         if (groupMatch) result.groupTitle = groupMatch[1];

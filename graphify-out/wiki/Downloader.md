@@ -1,6 +1,6 @@
 # Downloader
 
-> God node · 52 connections · `windows/downloader.js`
+> God node · 45 connections · `windows/downloader.js`
 
 **Community:** [Community 1](Community_1.md)
 
@@ -10,27 +10,27 @@
 - downloader.js `EXTRACTED`
 
 ### method
-- ._executeDownload() `EXTRACTED`
 - ._sendToRenderer() `EXTRACTED`
 - ._processQueue() `EXTRACTED`
-- ._serializeTask() `EXTRACTED`
 - .startDownload() `EXTRACTED`
+- ._serializeTask() `EXTRACTED`
+- ._executeDownload() `EXTRACTED`
 - ._completeTask() `EXTRACTED`
 - ._handleError() `EXTRACTED`
-- ._runSegment() `EXTRACTED`
 - ._abortTaskSockets() `EXTRACTED`
-- ._attachStreamToSegment() `EXTRACTED`
-- ._saveSegmentMeta() `EXTRACTED`
-- ._handleTransientOrFatalError() `EXTRACTED`
-- .recoverStalledDownloads() `EXTRACTED`
-- ._reportProgress() `EXTRACTED`
-- ._saveHistory() `EXTRACTED`
 - ._syncPowerSaveBlocker() `EXTRACTED`
-- ._formatBytes() `EXTRACTED`
-- .resumeDownload() `EXTRACTED`
-- ._retrySegmentOrTask() `EXTRACTED`
+- .recoverStalledDownloads() `EXTRACTED`
+- ._saveHistory() `EXTRACTED`
+- .updateSettings() `EXTRACTED`
 - .startBatchDownloads() `EXTRACTED`
-- *…and 31 more `method` connection(s) not listed (lowest-degree first to go)*
+- ._handleTransientOrFatalError() `EXTRACTED`
+- .resumeDownload() `EXTRACTED`
+- ._ensureDir() `EXTRACTED`
+- ._formatBytes() `EXTRACTED`
+- .constructor() `EXTRACTED`
+- .convertItemToMp4() `EXTRACTED`
+- ._reportProgress() `EXTRACTED`
+- *…and 24 more `method` connection(s) not listed (lowest-degree first to go)*
 
 ---
 

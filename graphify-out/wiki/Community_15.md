@@ -1,6 +1,6 @@
 # Community 15
 
-> 21 nodes · cohesion 0.15
+> 22 nodes · cohesion 0.14
 
 ## Key Concepts
 
@@ -18,6 +18,7 @@
 - **isVolumeDown()** (2 connections) — `IPTVPlayer/js/core/keyHandler.js`
 - **isVolumeMute()** (2 connections) — `IPTVPlayer/js/core/keyHandler.js`
 - **isVolumeUp()** (2 connections) — `IPTVPlayer/js/core/keyHandler.js`
+- **2D Cartesian Spatial Navigation & Focus Memory** (2 connections) — `README.md`
 - **exitApp()** (1 connections) — `IPTVPlayer/js/core/keyHandler.js`
 - **isBackwardKey()** (1 connections) — `IPTVPlayer/js/core/keyHandler.js`
 - **isChannelListKey()** (1 connections) — `IPTVPlayer/js/core/keyHandler.js`
@@ -33,11 +34,12 @@
 ## Source Files
 
 - `IPTVPlayer/js/core/keyHandler.js`
+- `README.md`
 
 ## Audit Trail
 
-- EXTRACTED: 32 (97%)
-- INFERRED: 1 (3%)
+- EXTRACTED: 32 (94%)
+- INFERRED: 2 (6%)
 - AMBIGUOUS: 0 (0%)
 
 ---

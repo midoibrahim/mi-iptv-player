@@ -7,6 +7,17 @@
 window.IPTV = window.IPTV || {};
 
 window.IPTV.XtreamService = {
+    _firstImageUrl(val) {
+        if (Array.isArray(val)) {
+            for (let i = 0; i < val.length; i++) {
+                const s = val[i] != null ? String(val[i]).trim() : '';
+                if (s) return s;
+            }
+            return '';
+        }
+        return val != null ? String(val).trim() : '';
+    },
+
     _yieldToMain() {
         return window.IPTV.Http.yieldToMain();
     },
@@ -135,7 +146,7 @@ window.IPTV.XtreamService = {
                 name: name,
                 type: 'live',
                 _idx: i,
-                logo: ch.stream_icon || '',
+                logo: this._firstImageUrl(ch.stream_icon || ch.logo),
                 category: catName,
                 categoryId: ch.category_id,
                 url: this.streamUrl(conn, 'live', sid, 'ts'),
@@ -165,7 +176,7 @@ window.IPTV.XtreamService = {
                 id: String(sid),
                 name: name,
                 type: 'movie',
-                poster: m.stream_icon || '',
+                poster: this._firstImageUrl(m.stream_icon || m.cover || m.movie_image),
                 category: catName,
                 categoryId: m.category_id,
                 url: this.streamUrl(conn, 'movie', sid, m.container_extension || 'mp4'),
@@ -194,7 +205,7 @@ window.IPTV.XtreamService = {
                 id: String(s.series_id),
                 name: name,
                 type: 'series',
-                poster: s.cover || '',
+                poster: this._firstImageUrl(s.cover || s.stream_icon || s.backdrop_path),
                 category: catName,
                 categoryId: s.category_id,
                 plot: s.plot || '',
@@ -246,8 +257,8 @@ window.IPTV.XtreamService = {
             duration: info.duration || '',
             year: releaseDate ? String(releaseDate).slice(0, 4) : '',
             rating: info.rating || movieData.rating || '',
-            poster: info.movie_image || movieData.stream_icon || '',
-            backdrop: info.backdrop_path || info.movie_image || movieData.stream_icon || ''
+            poster: this._firstImageUrl(info.movie_image || info.cover_big || movieData.stream_icon),
+            backdrop: this._firstImageUrl(info.backdrop_path) || this._firstImageUrl(info.movie_image || movieData.stream_icon)
         };
     },
 
@@ -322,7 +333,7 @@ window.IPTV.XtreamService = {
             if (resp) {
                 if (resp.info) {
                     seriesInfo.name = resp.info.name || item.name;
-                    seriesInfo.poster = resp.info.cover || resp.info.movie_image || item.poster;
+                    seriesInfo.poster = this._firstImageUrl(resp.info.cover || resp.info.movie_image || resp.info.backdrop_path) || item.poster;
                     seriesInfo.plot = resp.info.plot || item.plot;
                     seriesInfo.rating = resp.info.rating || item.rating;
                     seriesInfo.year = resp.info.releaseDate || resp.info.year || item.year;

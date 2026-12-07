@@ -15,6 +15,7 @@ window.IPTV.Diag = {
     firstScreenMs: null,
     _cards: 0,
     _timer: null,
+    _inited: false,
     probe: null,
     _probing: false,
     _catalog: null,
@@ -22,7 +23,8 @@ window.IPTV.Diag = {
 
     init() {
         const self = this;
-        if (this._timer) return;
+        if (this._inited) return;
+        this._inited = true;
         this.t0 = Date.now();
         document.addEventListener('keydown', function (e) {
             if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
@@ -39,7 +41,6 @@ window.IPTV.Diag = {
             last = now;
             if (zeros >= 3) { zeros = 0; self.toggle(); }
         }, true);
-        this._timer = setInterval(function () { self.sample(); }, 250);
     },
 
     toggle() {
@@ -47,9 +48,16 @@ window.IPTV.Diag = {
         if (!this.el) this._build();
         if (this.el) this.el.style.display = this.shown ? 'block' : 'none';
         if (this.shown) {
+            const self = this;
+            if (!this._timer) {
+                this._timer = setInterval(function () { self.sample(); }, 250);
+            }
             this.render();
             // One probe per open: a photo of the overlay then carries the answer with it.
             this.startProbe();
+        } else if (this._timer) {
+            clearInterval(this._timer);
+            this._timer = null;
         }
     },
 

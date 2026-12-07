@@ -174,6 +174,9 @@ window.IPTV.HomeView = {
 
     render(liveChannels, movies, series) {
         if (!this.rowsContainer) return;
+        if (window.IPTV.Images && typeof window.IPTV.Images.cancelSubtree === 'function') {
+            window.IPTV.Images.cancelSubtree(this.rowsContainer);
+        }
         this.rowsContainer.innerHTML = '';
 
         // Hero Item
@@ -185,7 +188,8 @@ window.IPTV.HomeView = {
                 const bannerUrl = (window.IPTV.Images && window.IPTV.Images.backgroundUrl)
                     ? (window.IPTV.Images.backgroundUrl(poster) || poster)
                     : poster;
-                banner.style.backgroundImage = `url(${bannerUrl})`;
+                const safeBannerUrl = String(bannerUrl).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                banner.style.backgroundImage = `url("${safeBannerUrl}")`;
                 banner.style.backgroundSize = 'cover';
                 banner.style.backgroundPosition = 'center';
             }
@@ -312,7 +316,7 @@ window.IPTV.HomeView = {
         scroll.className = 'row-scroll';
 
         const frag = document.createDocumentFragment();
-        items.forEach(record => {
+        items.forEach((record, idx) => {
             const remaining = Math.max(0, (record.duration || 0) - (record.position || 0));
             const remStr = this._fmtRemaining(remaining);
             let subText = remStr;
@@ -328,6 +332,7 @@ window.IPTV.HomeView = {
                 isFavorite: window.IPTV.CatalogStore.isFavorite(record),
                 progress: { position: record.position, duration: record.duration },
                 subtitle: subText,
+                eager: idx < 6,
                 onClick: (item, type) => this.showResumeModal(record, card)
             });
             frag.appendChild(card);
@@ -350,9 +355,10 @@ window.IPTV.HomeView = {
         scroll.className = 'row-scroll';
 
         const frag = document.createDocumentFragment();
-        items.forEach(item => {
+        items.forEach((item, idx) => {
             const card = window.IPTV.Card.create(item, type, {
                 isFavorite: window.IPTV.CatalogStore.isFavorite(item),
+                eager: idx < 6,
                 onClick: (selectedItem, itemType) => this.app.onItemClick(selectedItem, itemType)
             });
             frag.appendChild(card);

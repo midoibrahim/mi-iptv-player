@@ -655,19 +655,17 @@
     width: 100%;
     height: 339px;
     object-fit: cover;
-    background: var(--bg-surface-hover);
+    background: transparent;
     border-radius: var(--radius-lg);
     flex-shrink: 0;
-    /* Sits over the named tile that is always drawn first: a card shows its title at once and
-       the poster fades in when it arrives, instead of the grid sitting empty. */
+    /* Sits over the named tile that is always drawn first: transparent until loaded so
+       progressive bytes paint immediately without an opacity-0/fade-in delay. */
     position: absolute;
     top: 0;
     left: 0;
-    opacity: 0;
-    transition: opacity 0.18s ease-out;
 }
 .card-poster.is-loaded {
-    opacity: 1;
+    background: var(--bg-surface-hover);
 }
 .card-poster-fallback {
     width: 100%;
@@ -738,9 +736,12 @@
 .card-live .card-poster {
     border-radius: var(--radius-lg);
     height: 172px;
-    max-height: 150px;
+    max-height: 172px;
     object-fit: contain;
     padding: 16px;
+    background: transparent;
+}
+.card-live .card-poster.is-loaded {
     background: var(--bg-surface-hover);
 }
 .card-live .card-poster-fallback {

@@ -2459,7 +2459,9 @@ test('Images.attach times a silent poster out and tries the next candidate', asy
     I.attach(silent, 'http://panel.example.com:8080/images/a.jpg', conn, () => { failed++; });
     assert.equal(tried[0], 'http://panel.example.com:8080/images/a.jpg', 'the provider URL is tried first, with no https guess');
 
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    for (let i = 0; i < 25 && failed === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
     assert.deepEqual(tried.slice(0, 2), [
         'http://panel.example.com:8080/images/a.jpg',
         'https://panel.example.com:8080/images/a.jpg'
@@ -2633,4 +2635,399 @@ test('Images loads a poster the viewer can see before one queued off screen', ()
     running.onload();
     assert.equal(visible.src, 'https://cdn.example.net/3.jpg', 'the visible poster jumps the queue');
     assert.equal(offscreen.src, '', 'the off-screen poster keeps waiting');
+});
+
+test('Images.direct sets img.src synchronously without stalling on PosterCache and handles complete hits and fallbacks', () => {
+    const env = createBrowserEnv();
+    // Even if PosterCache is present, direct() must assign img.src synchronously (0ms)
+    env.window.IPTV.PosterCache = { get: () => new Promise(() => {}) };
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+
+    const makeImg = (opts = {}) => ({
+        isConnected: true,
+        _src: '',
+        complete: !!opts.complete,
+        naturalWidth: opts.naturalWidth || 0,
+        style: {},
+        classList: { added: [], add(c) { this.added.push(c); } },
+        referrerPolicy: 'no-referrer',
+        removeAttribute() {},
+        set src(v) { this._src = v; },
+        get src() { return this._src; }
+    });
+
+    // 1. Synchronous URL assignment on frame 1 (zero IDB/queue delay)
+    const img = makeImg();
+    let failed = 0;
+    I.direct(img, 'http://img.test/poster1.jpg', { server: '' }, () => { failed++; });
+    assert.equal(img.src, 'http://img.test/poster1.jpg');
+    assert.equal(img._directJob.active, true);
+    img.onload();
+    assert.equal(img.__painted, true);
+    assert.ok(img.classList.added.includes('is-loaded'));
+    assert.equal(failed, 0);
+
+    // 2. Synchronous browser-cache hit (complete && naturalWidth > 0) paints immediately
+    const cachedImg = makeImg({ complete: true, naturalWidth: 300 });
+    I.direct(cachedImg, 'http://img.test/cached.jpg', { server: '' }, () => {});
+    assert.equal(cachedImg.__painted, true);
+    assert.equal(I._directInflight, 0);
+
+    // 3. Fallback when direct load errors with no alternate candidates calls onFail immediately
+    const badOnly = makeImg();
+    let badFailed = 0;
+    I.direct(badOnly, 'https://only.example.net/missing.jpg', { server: '' }, () => { badFailed++; });
+    assert.equal(badOnly.src, 'https://only.example.net/missing.jpg');
+    badOnly.onerror();
+    assert.equal(badFailed, 1);
+
+    // 4. Fallback when alternate candidates exist enters the retry ladder skipping the failed URL
+    const fallbackImg = makeImg();
+    I.direct(fallbackImg, 'http://panel.example.com:8080/poster.jpg', { server: 'http://panel.example.com:8080' }, () => {});
+    assert.equal(fallbackImg.src, 'http://panel.example.com:8080/poster.jpg');
+    fallbackImg.onerror();
+    assert.equal(fallbackImg.src, 'https://panel.example.com:8080/poster.jpg');
+    I.cancel(fallbackImg);
+});
+
+test('Images.cancel cancels active _directJob and decrements global and per-host inflight counts', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+
+    const makeImg = () => ({
+        isConnected: true,
+        _src: '',
+        style: {},
+        classList: { add() {} },
+        removeAttribute() {},
+        set src(v) { this._src = v; },
+        get src() { return this._src; }
+    });
+
+    const a = makeImg();
+    const b = makeImg();
+    I.direct(a, 'http://cdn.example.net/1.jpg', { server: '' }, () => {});
+    I.direct(b, 'http://cdn.example.net/2.jpg', { server: '' }, () => {});
+
+    assert.equal(a.src, 'http://cdn.example.net/1.jpg');
+    assert.equal(b.src, 'http://cdn.example.net/2.jpg', 'both cards start concurrently without artificial cap');
+    assert.equal(I._directInflight, 2);
+    assert.equal(I._hostState('http://cdn.example.net/1.jpg').inflight, 2);
+
+    assert.equal(I.cancel(a), true);
+    assert.equal(I._directInflight, 1);
+    assert.equal(I._hostState('http://cdn.example.net/1.jpg').inflight, 1);
+    I.cancel(b);
+    assert.equal(I._directInflight, 0);
+    assert.equal(I._hostState('http://cdn.example.net/1.jpg').inflight, 0);
+});
+
+test('Images.candidates keys scheme memory by host, preserves foreign http hosts, excludes bare-IP https, encodes spaces, and conditionally adds proxy', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+    const httpsPanel = { server: 'https://panel.example.com:8443' };
+
+    // 1. Foreign http:// host is NOT upgraded ahead of raw even when panel is https://
+    const foreign = Array.from(I.candidates('http://cdn.other.net/a b.jpg', httpsPanel));
+    assert.equal(foreign[0], 'http://cdn.other.net/a%20b.jpg');
+    assert.ok(foreign.includes('https://cdn.other.net/a%20b.jpg'));
+
+    // 2. Bare IPv4 hosts must NEVER include an https:// candidate
+    const bareIp = Array.from(I.candidates('http://65.108.132.223:80/p.jpg', httpsPanel));
+    assert.ok(!bareIp.includes('https://65.108.132.223:80/p.jpg'));
+
+    // 3. Host-keyed scheme memory matches across http:// and https://
+    I._remember('http://cdn.other.net/x.jpg', 'https://cdn.other.net/x.jpg');
+    const remembered = Array.from(I.candidates('http://cdn.other.net/y.jpg', httpsPanel));
+    assert.equal(remembered[0], 'https://cdn.other.net/y.jpg');
+
+    // 4. Desktop (Electron) does NOT append /api/proxy; TvServer (non-desktop) DOES append /api/proxy
+    env.window.IPTV.Platform = { isDesktop: () => true, isWebOS: () => false, isTizen: () => false };
+    const desktopList = Array.from(I.candidates('http://edge.test/logo.png', httpsPanel));
+    assert.ok(!desktopList.some((u) => u.indexOf('/api/proxy') !== -1));
+
+    env.window.IPTV.Platform = { isDesktop: () => false, isWebOS: () => true, isTizen: () => false };
+    env.window.IPTV.TvServer = { isRunning: () => true };
+    const tvList = Array.from(I.candidates('http://edge.test/logo.png', httpsPanel));
+    assert.equal(tvList[tvList.length - 1], 'http://127.0.0.1:8089/api/proxy?url=http%3A%2F%2Fedge.test%2Flogo.png');
+});
+
+test('Images.plain cancels active jobs and clears referrerPolicy without using invalid default keyword', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+
+    let removedAttr = null;
+    const img = {
+        isConnected: true,
+        _src: '',
+        referrerPolicy: 'no-referrer',
+        style: {},
+        classList: { add() {} },
+        removeAttribute(k) { removedAttr = k; },
+        getBoundingClientRect() { return { top: 20, bottom: 300, width: 226, height: 286 }; },
+        set src(v) { this._src = v; },
+        get src() { return this._src; }
+    };
+
+    I.direct(img, 'http://img.test/p.jpg', { server: '' }, () => {});
+    assert.equal(I._directInflight, 1);
+
+    assert.equal(I.plain(img, 'http://img.test/p.jpg', true), true);
+    assert.equal(I._directInflight, 0, 'plain() cancels previous direct job');
+    assert.equal(img.referrerPolicy, '', 'referrerPolicy is cleared, not set to invalid "default"');
+    assert.equal(removedAttr, 'referrerpolicy');
+    assert.ok(/\?cb=\d+$/.test(img.src));
+});
+
+test('PosterCache rejects non-image blobs on put and get', async () => {
+    const storeData = new Map();
+    const env = createBrowserEnv({
+        indexedDB: {
+            open() {
+                const req = {};
+                setTimeout(() => {
+                    const fakeDb = {
+                        objectStoreNames: { contains: () => true },
+                        transaction() {
+                            return {
+                                objectStore() {
+                                    return {
+                                        put(val, k) { storeData.set(k, val); },
+                                        get(k) {
+                                            const gReq = {};
+                                            setTimeout(() => {
+                                                gReq.result = storeData.get(k);
+                                                gReq.onsuccess && gReq.onsuccess();
+                                            }, 0);
+                                            return gReq;
+                                        }
+                                    };
+                                }
+                            };
+                        }
+                    };
+                    req.result = fakeDb;
+                    req.onsuccess && req.onsuccess();
+                }, 0);
+                return req;
+            }
+        }
+    });
+    loadScript(env, 'IPTVPlayer/js/core/posterCache.js');
+    const { PosterCache } = env.window.IPTV;
+
+    const htmlPut = await PosterCache.put('http://img.test/bad.jpg', { size: 120, type: 'text/html' }, 60000);
+    assert.equal(htmlPut, false);
+
+    // Even if a legacy non-image record exists in IndexedDB, get() ignores it
+    storeData.set('http://img.test/legacy-bad.jpg', { blob: { size: 50, type: 'text/html' }, at: Date.now(), maxAge: 60000 });
+    assert.equal(await PosterCache.get('http://img.test/legacy-bad.jpg'), null);
+
+    const imgPut = await PosterCache.put('http://img.test/good.jpg', { size: 200, type: 'image/jpeg' }, 60000);
+    assert.equal(imgPut, true);
+    const hit = await PosterCache.get('http://img.test/good.jpg');
+    assert.equal(hit && hit.type, 'image/jpeg');
+});
+
+test('XtreamService normalizes array backdrop_path and alternate poster fields; M3UParser handles single-quoted/unquoted tvg-logo', async () => {
+    const env = createBrowserEnv({
+        fetch: async (url) => {
+            if (url.includes('get_vod_info')) {
+                return {
+                    ok: true, status: 200,
+                    json: async () => ({
+                        info: { movie_image: 'http://img/poster.jpg', backdrop_path: ['http://img/bg.jpg'], plot: 'Synopsis' },
+                        movie_data: { stream_icon: 'http://img/icon.jpg' }
+                    })
+                };
+            }
+            if (url.includes('get_vod_streams')) {
+                return { ok: true, status: 200, json: async () => [{ stream_id: 1, name: 'Film', category_id: 1, cover: 'http://img/cover.jpg' }] };
+            }
+            if (url.includes('get_series')) {
+                return { ok: true, status: 200, json: async () => [{ series_id: 2, name: 'Show', category_id: 1, backdrop_path: ['http://img/show-bg.jpg'] }] };
+            }
+            if (url.includes('player_api.php')) {
+                return { ok: true, status: 200, json: async () => ({ user_info: { status: 'Active' } }) };
+            }
+            return { ok: true, status: 200, json: async () => [] };
+        }
+    });
+    loadScript(env, 'IPTVPlayer/js/core/net.js');
+    loadScript(env, 'IPTVPlayer/js/services/xtreamService.js');
+    loadScript(env, 'IPTVPlayer/js/services/m3uParser.js');
+
+    const { XtreamService, M3UParser } = env.window.IPTV;
+    const conn = { type: 'xtream', server: 'http://p.test', user: 'u', pass: 'p' };
+    const catalog = await XtreamService.loadAll(conn);
+    assert.equal(catalog.movies[0].poster, 'http://img/cover.jpg');
+    assert.equal(catalog.series[0].poster, 'http://img/show-bg.jpg');
+
+    const movieInfo = await XtreamService.getMovieInfo(conn, 1);
+    assert.equal(movieInfo.poster, 'http://img/poster.jpg');
+    assert.equal(movieInfo.backdrop, 'http://img/bg.jpg');
+
+    assert.equal(M3UParser.parseExtinf("#EXTINF:-1 tvg-logo='http://img/sq.png' group-title='News',Ch1").tvgLogo, 'http://img/sq.png');
+    assert.equal(M3UParser.parseExtinf('#EXTINF:-1 tvg-logo=http://img/uq.jpg group-title="Movies",Film1').tvgLogo, 'http://img/uq.jpg');
+});
+
+test('companionCore.proxyStream infers image Content-Type and forwards Cache-Control and ETag', async () => {
+    const http = require('node:http');
+    const companionCore = require('../IPTVService/companionCore');
+
+    const upstream = http.createServer((req, res) => {
+        // Deliberately omit Content-Type to verify extension inference + caching headers
+        res.writeHead(200, {
+            'Cache-Control': 'public, max-age=86400',
+            'ETag': '"poster-v1"'
+        });
+        res.end(Buffer.from('PNGDATA'));
+    });
+    await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const upPort = upstream.address().port;
+
+    const handler = companionCore.createCompanionHandler({
+        port: 0,
+        host: 'tv',
+        staticDir: path.join(ROOT, 'IPTVPlayer')
+    });
+    const proxyServer = http.createServer(handler);
+    await new Promise((resolve) => proxyServer.listen(0, '127.0.0.1', resolve));
+    const proxyPort = proxyServer.address().port;
+
+    try {
+        const res = await new Promise((resolve, reject) => {
+            const target = encodeURIComponent(`http://127.0.0.1:${upPort}/posters/cover.png?size=large`);
+            http.get(`http://127.0.0.1:${proxyPort}/api/proxy?url=${target}`, (r) => {
+                const chunks = [];
+                r.on('data', (c) => chunks.push(c));
+                r.on('end', () => resolve({ status: r.statusCode, headers: r.headers, body: Buffer.concat(chunks).toString('utf8') }));
+            }).on('error', reject);
+        });
+        assert.equal(res.status, 200);
+        assert.equal(res.headers['content-type'], 'image/png');
+        assert.equal(res.headers['cache-control'], 'public, max-age=86400');
+        assert.equal(res.headers['etag'], '"poster-v1"');
+        assert.equal(res.body, 'PNGDATA');
+    } finally {
+        upstream.close();
+        proxyServer.close();
+    }
+});
+
+test('Diag does not run background DOM polling until opened and stops timer on close', () => {
+    const env = createBrowserEnv({
+        setInterval,
+        clearInterval,
+        navigator: { userAgent: 'TestAgent' }
+    });
+    env.window.document.readyState = 'complete';
+    env.window.document.body.appendChild = () => {};
+    loadScript(env, 'IPTVPlayer/js/core/diagnostics.js');
+
+    const { Diag } = env.window.IPTV;
+    assert.equal(Diag._inited, true);
+    assert.equal(Diag._timer, null, 'no background polling timer on startup');
+
+    Diag.toggle();
+    assert.equal(Diag.shown, true);
+    assert.ok(Diag._timer !== null, 'polling starts when overlay opens');
+
+    Diag.toggle();
+    assert.equal(Diag.shown, false);
+    assert.equal(Diag._timer, null, 'polling stops when overlay closes');
+});
+
+test('Images.direct circuit-breaks a dead host after 6 consecutive failures with 0 successes and stops hammering panelOrigin', () => {
+    const env = createBrowserEnv();
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    const I = env.window.IPTV.Images;
+    I.MAX_INFLIGHT_DESKTOP = 20;
+    const conn = { server: 'http://2mtv.co:8080' };
+
+    let panelTries = 0;
+    const makeImg = () => {
+        const img = {
+            isConnected: true,
+            _src: '',
+            onerror: null,
+            onload: null,
+            style: {},
+            classList: { add() {} },
+            removeAttribute() {},
+            set src(v) {
+                this._src = v;
+                if (v && v.indexOf('http://2mtv.co:8080/') === 0) panelTries++;
+            },
+            get src() { return this._src; }
+        };
+        return img;
+    };
+
+    const failCard = (i) => {
+        const img = makeImg();
+        let onFailCalls = 0;
+        I.direct(img, `http://speedimag.online/img/${i}.png`, conn, () => { onFailCalls++; });
+        // Fail direct attempt and every fallback ladder step synchronously
+        let guard = 0;
+        while (onFailCalls === 0 && guard++ < 15) {
+            if (typeof img.onerror === 'function') img.onerror();
+            else break;
+        }
+        assert.equal(onFailCalls, 1, `card ${i} settles with fallback`);
+    };
+
+    for (let i = 0; i < 6; i++) {
+        failCard(i);
+    }
+
+    const hs = I._hostState('http://speedimag.online/img/0.png');
+    assert.equal(hs.ok, 0);
+    assert.ok(hs.deadUntil > Date.now(), 'dead host circuit breaker is armed after 6 consecutive failures');
+    assert.ok(hs.panelFallbackFail <= I.PANEL_FALLBACK_PROBE_LIMIT, 'panelOrigin fallback fail count capped');
+    assert.equal(panelTries, I.PANEL_FALLBACK_PROBE_LIMIT, 'panelOrigin tried at most PANEL_FALLBACK_PROBE_LIMIT times');
+
+    // 7th card on dead host must fail immediately with zero network requests
+    const reqsBefore = I._stats.requests;
+    const seventh = makeImg();
+    let seventhFail = 0;
+    I.direct(seventh, 'http://speedimag.online/img/7.png', conn, () => { seventhFail++; });
+    assert.equal(seventhFail, 1);
+    assert.equal(seventh.src, '');
+    assert.equal(I._stats.requests, reqsBefore, 'circuit-broken host triggers zero network requests');
+});
+
+test('Card._scheduleLazyImg uses IntersectionObserver for non-eager cards and loads on intersection', () => {
+    const observed = [];
+    let ioCallback = null;
+    const env = createBrowserEnv({
+        IntersectionObserver: class {
+            constructor(cb) { ioCallback = cb; }
+            observe(el) { observed.push(el); }
+            unobserve(el) {
+                const idx = observed.indexOf(el);
+                if (idx !== -1) observed.splice(idx, 1);
+            }
+            disconnect() { observed.length = 0; }
+        }
+    });
+    loadScript(env, 'IPTVPlayer/js/core/images.js');
+    loadScript(env, 'IPTVPlayer/js/components/card.js');
+
+    const { Card } = env.window.IPTV;
+    const img = { isConnected: true, dataset: {}, style: {}, classList: { add() {} }, removeAttribute() {}, _src: '', set src(v) { this._src = v; }, get src() { return this._src; } };
+
+    Card._scheduleLazyImg(img, 'http://img.test/lazy.jpg', false);
+    assert.equal(img.src, '', 'non-eager card does not set img.src before intersection');
+    assert.equal(img.dataset.src, 'http://img.test/lazy.jpg');
+    assert.equal(observed.length, 1);
+
+    ioCallback([{ isIntersecting: true, intersectionRatio: 1, target: img }]);
+    assert.equal(img.src, 'http://img.test/lazy.jpg', 'observer assigns src once intersecting');
+    assert.equal(img.dataset.src, undefined);
+    assert.equal(observed.length, 0);
 });

@@ -15,10 +15,47 @@ window.IPTV.Card = {
     _posterPool: {},
     _poolKeys: [],
     POSTER_POOL_LIMIT: 400,
+    _io: null,
     _lazyQueue: [],
     _lazyTimer: null,
     _immediateQuota: 16,
     _quotaResetTimer: null,
+    _eagerQuota: 12,
+    _eagerResetTimer: null,
+
+    _ensureObserver() {
+        if (this._io || typeof window.IntersectionObserver !== 'function') return this._io;
+        this._io = new window.IntersectionObserver((entries) => {
+            for (let i = 0; i < entries.length; i++) {
+                const entry = entries[i];
+                if (entry.isIntersecting || entry.intersectionRatio > 0) {
+                    const target = entry.target;
+                    try { this._io.unobserve(target); } catch (e) {}
+                    if (!target || target.isConnected === false) continue;
+                    if (target.dataset && target.dataset.src) {
+                        const nextSrc = target.dataset.src;
+                        delete target.dataset.src;
+                        this._assignPoster(target, nextSrc);
+                    }
+                }
+            }
+        }, { rootMargin: '260px' });
+        return this._io;
+    },
+
+    unobserveSubtree(container) {
+        if (!container || typeof container.querySelectorAll !== 'function') return;
+        const imgs = container.querySelectorAll('img[data-src]');
+        for (let i = 0; i < imgs.length; i++) {
+            const img = imgs[i];
+            if (this._io) {
+                try { this._io.unobserve(img); } catch (e) {}
+            }
+            if (img.dataset && img.dataset.src) {
+                delete img.dataset.src;
+            }
+        }
+    },
 
     _isTv() {
         const P = window.IPTV && window.IPTV.Platform;
@@ -66,49 +103,27 @@ window.IPTV.Card = {
         const Img = window.IPTV && window.IPTV.Images;
         try {
             if (Img && typeof Img.direct === 'function') {
-                // v1.0.0: the panel's URL goes straight to the browser. The ladder is a fallback
-                // for a poster whose first load fails, not the path every poster walks.
                 Img.direct(img, src, null, img._posterFail);
-                this._schedulePlainRetry(img, src);
                 return;
             }
             if (Img && typeof Img.attach === 'function') {
                 Img.attach(img, src, null, img._posterFail);
-                this._schedulePlainRetry(img, src);
                 return;
             }
         } catch (e) {
             // A failure anywhere in the artwork path must still leave a working <img> behind.
-            try { img.src = src; return; } catch (e2) {}
         }
-        img.src = src;
-    },
-
-    /**
-     * The artwork path on a TV can fail for reasons this app cannot see: a panel that refuses a
-     * request with no referer, a poisoned image cache, an engine that drops the clever path.
-     * Before a card settles on its named tile it gets two plain requests - the second with a
-     * cache-buster - because a plain <img src> is the one thing every webOS and Tizen build does.
-     */
-    _schedulePlainRetry(img, src) {
-        const attempt = (delay, bust, onlyIfFailed) => setTimeout(function () {
-            try {
-                if (!img || !img.parentNode) return;
-                if (img.naturalWidth > 0 || img.__painted) return;
-                const d = img.__diag || {};
-                // A poster still inside its first deadline is left alone unless it already failed.
-                if (onlyIfFailed && d.phase !== 'error' && d.phase !== 'fetch blocked') return;
-                if (d.phase === 'requesting' || d.phase === 'queued') return;
-                const Img = window.IPTV && window.IPTV.Images;
-                if (Img && typeof Img.plain === 'function') Img.plain(img, src, bust);
-            } catch (e) {}
-        }, delay);
-        attempt(4000, false, true);
-        attempt(9000, false, false);
-        attempt(16000, false, false);
-        // After the first-attempt deadline (25s on TV) a card that is still a tile gets a fresh
-        // URL, which is also what clears a bad entry the TV cached for this poster.
-        attempt(30000, true, false);
+        img.onload = function () {
+            img.onload = null;
+            try { img.style.display = ''; } catch (e) {}
+            try { if (img.classList && img.classList.add) img.classList.add('is-loaded'); } catch (e) {}
+        };
+        try { img.src = src; } catch (e) {}
+        try {
+            if (img.complete && img.naturalWidth > 0 && typeof img.onload === 'function') {
+                img.onload();
+            }
+        } catch (e) {}
     },
 
     /** An already-loaded poster element for this URL, if we still have it. */
@@ -130,6 +145,11 @@ window.IPTV.Card = {
         this._posterPool[url] = img;
         while (this._poolKeys.length > this.POSTER_POOL_LIMIT) {
             const old = this._poolKeys.shift();
+            const evicted = this._posterPool[old];
+            if (evicted && evicted.__diskUrl) {
+                try { URL.revokeObjectURL(evicted.__diskUrl); } catch (e) {}
+                evicted.__diskUrl = null;
+            }
             delete this._posterPool[old];
         }
         return true;
@@ -137,30 +157,63 @@ window.IPTV.Card = {
 
     /** Drops the pool: called when the grid switches section or category. */
     clearPosterPool() {
+        for (let i = 0; i < this._poolKeys.length; i++) {
+            const img = this._posterPool[this._poolKeys[i]];
+            if (img && img.__diskUrl) {
+                try { URL.revokeObjectURL(img.__diskUrl); } catch (e) {}
+                img.__diskUrl = null;
+            }
+        }
         this._posterPool = {};
         this._poolKeys.length = 0;
     },
 
-    _scheduleLazyImg(img, src) {
+    _scheduleLazyImg(img, src, eagerOpt) {
         if (!img || !src) return;
 
-        // Desktop: assign immediately (windowed grid already caps mounted cards to ~45)
-        if (!this._isTv()) {
+        let loadNow = false;
+        if (eagerOpt === true) {
+            loadNow = true;
+        } else if (eagerOpt !== false) {
+            if (!this._isTv()) {
+                if (this._eagerQuota > 0) {
+                    this._eagerQuota--;
+                    clearTimeout(this._eagerResetTimer);
+                    this._eagerResetTimer = setTimeout(() => { this._eagerQuota = 12; }, 180);
+                    loadNow = true;
+                }
+            } else {
+                if (this._immediateQuota > 0) {
+                    this._immediateQuota--;
+                    clearTimeout(this._quotaResetTimer);
+                    this._quotaResetTimer = setTimeout(() => { this._immediateQuota = 16; }, 180);
+                    loadNow = true;
+                }
+            }
+        }
+
+        if (loadNow) {
+            try { img.loading = 'eager'; } catch (e) {}
             this._assignPoster(img, src);
             return;
         }
 
-        // Smart TVs: first 16 cards in any render burst load immediately (above-the-fold)
-        if (this._immediateQuota > 0) {
-            this._immediateQuota--;
-            clearTimeout(this._quotaResetTimer);
-            this._quotaResetTimer = setTimeout(() => { this._immediateQuota = 16; }, 180);
+        if (!this._isTv() && typeof window.IntersectionObserver === 'function') {
+            img.dataset.src = src;
+            this._ensureObserver().observe(img);
+            return;
+        }
+
+        // Legacy fallback when IntersectionObserver is unavailable
+        if (!this._isTv()) {
+            try { img.loading = 'lazy'; } catch (e) {}
             this._assignPoster(img, src);
             return;
         }
 
         // Remaining TV cards queue for a poster slot, oldest first: the artwork queue in
         // js/core/images.js then prefers whatever is actually on screen.
+        try { img.loading = 'lazy'; } catch (e) {}
         img.dataset.src = src;
         this._lazyQueue.push(img);
         if (!this._lazyTimer) {
@@ -171,6 +224,10 @@ window.IPTV.Card = {
                     while (this._lazyQueue.length > 0 && loaded < 8) {
                         const nextImg = this._lazyQueue.shift();
                         if (!nextImg || !nextImg.dataset || !nextImg.dataset.src) continue;
+                        if (nextImg.isConnected === false) {
+                            delete nextImg.dataset.src;
+                            continue;
+                        }
                         const nextSrc = nextImg.dataset.src;
                         delete nextImg.dataset.src;
                         loaded++;
@@ -192,6 +249,9 @@ window.IPTV.Card = {
         if (!cardEl) return;
         const img = cardEl._img || (cardEl.querySelector && cardEl.querySelector('img[data-src]'));
         if (img && img.dataset && img.dataset.src) {
+            if (this._io) {
+                try { this._io.unobserve(img); } catch (e) {}
+            }
             const src = img.dataset.src;
             delete img.dataset.src;
             this._assignPoster(img, src);
@@ -253,7 +313,7 @@ window.IPTV.Card = {
                 img.onerror = img._posterFail;
                 card.appendChild(img);
                 card._img = img;
-                this._scheduleLazyImg(img, posterSrc);
+                this._scheduleLazyImg(img, posterSrc, options.eager);
             }
         } else {
             card.appendChild(createFallback());

@@ -52,6 +52,7 @@ window.IPTV.PosterCache = {
                 req.onsuccess = function () {
                     const rec = req.result;
                     if (!rec || !rec.blob) return resolve(null);
+                    if (rec.blob.type && !/^image\//i.test(rec.blob.type)) return resolve(null);
                     const ttl = (typeof rec.maxAge === 'number') ? rec.maxAge : self.DEFAULT_TTL;
                     if (!(ttl > 0) || (Date.now() - rec.at) > ttl) return resolve(null);
                     resolve(rec.blob);
@@ -65,6 +66,7 @@ window.IPTV.PosterCache = {
     async put(url, blob, maxAge) {
         const db = await this._open();
         if (!db || !url || !blob || !(blob.size > 0)) return false;
+        if (blob.type && !/^image\//i.test(blob.type)) return false;
         try {
             this._store('readwrite').put({ blob: blob, at: Date.now(), maxAge: maxAge }, url);
             this._puts++;

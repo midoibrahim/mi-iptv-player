@@ -138,7 +138,8 @@ class IPTVApp {
             const src = img && (img.__diskUrl || img.currentSrc || img.src);
             if (!src || src === last) return;
             last = src;
-            spot.style.backgroundImage = 'url("' + src + '")';
+            const safeSrc = String(src).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+            spot.style.backgroundImage = 'url("' + safeSrc + '")';
             spot.classList.add('is-on');
         }, true);
     }
@@ -192,6 +193,10 @@ class IPTVApp {
 
             if (typeof this.sectionHooks[section] === 'function') {
                 this.sectionHooks[section]();
+            }
+
+            if (window.IPTV.Images && typeof window.IPTV.Images.reprioritize === 'function') {
+                window.IPTV.Images.reprioritize();
             }
 
             // Restore section scroll position (or default to top)
@@ -499,7 +504,7 @@ class IPTVApp {
             });
         };
         clearTimeout(this._bgRefreshTimer);
-        this._bgRefreshTimer = setTimeout(run, 3000);
+        this._bgRefreshTimer = setTimeout(run, 20000);
     }
 
     async _fetchCatalogFromNetwork(conn, onProgress) {

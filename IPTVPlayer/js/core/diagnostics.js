@@ -58,8 +58,8 @@ window.IPTV.Diag = {
         const el = document.createElement('div');
         el.id = 'iptv-diagnostics';
         el.style.cssText = 'position:fixed;left:14px;top:14px;z-index:2147483000;display:none;' +
-            'background:rgba(0,0,0,.94);color:#fff;border:2px solid #4ade80;border-radius:10px;' +
-            'padding:12px 16px;font:600 20px/1.4 monospace;white-space:pre;max-width:1500px;' +
+            'background:rgba(0,0,0,.96);color:#fff;border:3px solid #4ade80;border-radius:10px;' +
+            'padding:16px 20px;font:700 27px/1.38 monospace;white-space:pre;max-width:1780px;' +
             'text-shadow:none;direction:ltr;text-align:left';
         document.body.appendChild(el);
         this.el = el;
@@ -256,7 +256,7 @@ window.IPTV.Diag = {
             : ['probe              : (no poster url yet)'];
 
         const lines = [
-            'ARTWORK DIAGNOSTICS  ' + new Date().toLocaleTimeString() + '  v1.3.1',
+            'ARTWORK DIAGNOSTICS  ' + new Date().toLocaleTimeString() + '  v' + ((window.IPTV_BUILD && window.IPTV_BUILD.version) || '?'),
             'page origin        : ' + origin,
             'secure context     : ' + (window.isSecureContext === true ? 'yes' : 'no') + '   fetch: ' + fetchOk + '   indexedDB: ' + idb,
             'panel server       : ' + server.replace(/^https?:\/\//, '').slice(0, 58),

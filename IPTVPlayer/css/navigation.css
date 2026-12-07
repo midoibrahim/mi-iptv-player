@@ -224,8 +224,22 @@ html.tv-shell .nav-user {
 html.tv-shell .content-area {
     margin-left: 0;
     width: 100%;
-    padding-top: 92px;
+    padding-top: 0;
     box-sizing: border-box;
+}
+/* The hero runs under the bar, the way the reference build does it; only the rows and the
+   browse screens start below it. */
+html.tv-shell .content-rows {
+    padding-top: 124px;
+}
+html.tv-shell .browse-main-content {
+    padding-top: 92px;
+}
+html.tv-shell .category-sidebar {
+    margin-top: 92px;
+}
+html.tv-shell .side-nav {
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0));
 }
 /* Shelves run off the right edge: a partial card at the frame is what makes the row read as
    wider than the screen instead of a box that ends inside it. */
@@ -243,4 +257,18 @@ html.tv-shell .content-row .row-scroll {
 html.tv-shell .browse-content.grid-view {
     box-sizing: content-box;
     max-width: 1204px;
+}
+
+/* Hero: shorter than the default banner so the Continue Watching row is on the first screen,
+   with its text anchored under the bar instead of floating in the middle of the art. */
+html.tv-shell .hero-banner {
+    height: 486px;
+}
+html.tv-shell .hero-content {
+    top: 116px;
+    bottom: auto;
+    left: 56px;
+}
+html.tv-shell .content-rows {
+    padding-top: 44px;
 }

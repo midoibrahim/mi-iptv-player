@@ -51,11 +51,12 @@ window.IPTV.HomeView = {
             const remaining = Math.max(0, (record.duration || 0) - (record.position || 0));
             const remStr = this._fmtRemaining(remaining);
 
+            const tail = remStr ? ` (${remStr})` : '';
             if (record.type === 'series' && record.seasonNum && record.episodeNum) {
                 const epInfo = `Season ${record.seasonNum}, Episode ${record.episodeNum}`;
-                descEl.textContent = `${epInfo} — Resume at ${posStr} of ${durStr} (${remStr})`;
+                descEl.textContent = `${epInfo} — Resume at ${posStr} of ${durStr}${tail}`;
             } else {
-                descEl.textContent = `Resume at ${posStr} of ${durStr} (${remStr})`;
+                descEl.textContent = `Resume at ${posStr} of ${durStr}${tail}`;
             }
         }
 
@@ -276,6 +277,8 @@ window.IPTV.HomeView = {
     _fmtRemaining(sec) {
         if (!sec || sec <= 0 || isNaN(sec)) return '';
         const m = Math.round(sec / 60);
+        // Rounding a few seconds down to "0m left" reads as a bug, so say what is true.
+        if (m < 1) return 'Less than a minute left';
         if (m < 60) return `${m}m left`;
         const h = Math.floor(m / 60);
         const remM = m % 60;

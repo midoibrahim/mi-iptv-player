@@ -225,6 +225,32 @@ window.IPTV.XtreamService = {
         );
     },
 
+    /**
+     * One movie's detail record. The catalog list carries only name, poster, rating and
+     * category, so the plot, genre, runtime and year live here. Resolves with a normalized
+     * object, or null when the panel does not answer this call.
+     */
+    async getMovieInfo(conn, movieId) {
+        if (!conn || !conn.server || !movieId) return null;
+        const base = conn.server.replace(/\/+$/, '');
+        const auth = `username=${encodeURIComponent(conn.user)}&password=${encodeURIComponent(conn.pass)}`;
+        const raw = await this.fetchJson(`${base}/player_api.php?${auth}&action=get_vod_info&vod_id=${encodeURIComponent(movieId)}`);
+        const info = (raw && raw.info) || {};
+        const movieData = (raw && raw.movie_data) || {};
+        const releaseDate = info.releasedate || info.release_date || '';
+        return {
+            plot: info.plot || info.description || '',
+            cast: info.cast || info.actors || '',
+            director: info.director || '',
+            genre: info.genre || '',
+            duration: info.duration || '',
+            year: releaseDate ? String(releaseDate).slice(0, 4) : '',
+            rating: info.rating || movieData.rating || '',
+            poster: info.movie_image || movieData.stream_icon || '',
+            backdrop: info.backdrop_path || info.movie_image || movieData.stream_icon || ''
+        };
+    },
+
     formatEpisodeTitle(rawTitle, seriesName, seasonNum, epNum) {
         const fallback = `Episode ${epNum || ''}`.trim();
         if (!rawTitle) return fallback;

@@ -17,6 +17,7 @@ class IPTVApp {
         this.loginView = window.IPTV.LoginView;
         this.homeView = window.IPTV.HomeView;
         this.seriesDetailView = window.IPTV.SeriesDetailView;
+        this.movieDetailView = window.IPTV.MovieDetailView;
         this.searchView = window.IPTV.SearchView;
         this.settingsView = window.IPTV.SettingsView;
 
@@ -51,6 +52,7 @@ class IPTVApp {
         // 2. Initialize Subsystems
         this.playerService.init(this);
         this.seriesDetailView.init(this);
+        if (this.movieDetailView) this.movieDetailView.init(this);
         this.searchView.init(this);
         this.settingsView.init(this);
         this.homeView.init(this);
@@ -255,6 +257,18 @@ class IPTVApp {
         });
 
         bs.register({
+            id: 'movie-detail-screen',
+            priority: 35,
+            isActive: () => {
+                const s = document.getElementById('movie-detail-screen');
+                return Boolean(s && s.classList.contains('active'));
+            },
+            onBack: () => {
+                this.movieDetailView.close();
+            }
+        });
+
+        bs.register({
             id: 'series-detail-screen',
             priority: 30,
             isActive: () => {
@@ -332,6 +346,9 @@ class IPTVApp {
         });
         if (this.seriesDetailView && typeof this.seriesDetailView.close === 'function') {
             this.seriesDetailView.close(false);
+        }
+        if (this.movieDetailView && typeof this.movieDetailView.close === 'function') {
+            this.movieDetailView.close(false);
         }
         const mainShell = document.getElementById('main-shell');
         const loginScreen = document.getElementById('login-screen');
@@ -490,7 +507,13 @@ class IPTVApp {
         // 2. Movie check (O(1))
         if (resolvedType === 'movies' || resolvedType === 'movie') {
             item.type = 'movie';
-            this.playerService.play(item);
+            // Detail first, matching the IPTVnator TV build: the poster, chips and plot come
+            // from the list row at once, and "Watch now" starts playback.
+            if (this.movieDetailView && typeof this.movieDetailView.open === 'function') {
+                this.movieDetailView.open(item);
+            } else {
+                this.playerService.play(item);
+            }
             return;
         }
 

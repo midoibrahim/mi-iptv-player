@@ -40,6 +40,11 @@ fs.cpSync(srcDir, appDir, {
     }
 });
 
+// The About card reads its identity from the packaged copy (scripts/stampBuildInfo.js).
+const stampBuildInfo = require('../scripts/stampBuildInfo');
+const buildIdentity = stampBuildInfo.stamp(appDir, APP_VERSION, 'windows');
+console.log(`[2/3] Build identity: ${buildIdentity.version} ${buildIdentity.commit} ${buildIdentity.target}`);
+
 console.log('[2/3] Packaging Windows executable with @electron/packager...');
 const outDir = path.join(__dirname, '../dist/windows');
 const iconFile = path.join(__dirname, 'icon.ico');

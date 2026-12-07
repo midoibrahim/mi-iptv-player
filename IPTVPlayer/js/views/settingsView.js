@@ -15,10 +15,29 @@ window.IPTV.SettingsView = {
         this.bufferSelect = document.getElementById('setting-buffer');
         this.autoplayCheck = document.getElementById('setting-autoplay');
 
+        this._renderAbout();
         this._setupThemeSelector();
         this._setupDownloadSettings();
         this._bindUI();
         this._loadSettings();
+    },
+
+    /**
+     * About card: version, build commit and target, stamped into the package by
+     * scripts/stampBuildInfo.js. Falls back to the committed buildInfo.js values
+     * so a run straight from source shows "dev" instead of a stale number.
+     */
+    _renderAbout() {
+        const info = window.IPTV_BUILD || {};
+        const set = (id, text) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = text;
+        };
+        const clean = (v) => (v && String(v).trim()) ? String(v).trim() : 'dev';
+        const names = { windows: 'Windows', tizen: 'Tizen', webos: 'webOS', web: 'Web' };
+        set('about-version', clean(info.version));
+        set('about-build', clean(info.commit));
+        set('about-platform', names[info.target] || clean(info.target));
     },
 
     _setupDownloadSettings() {

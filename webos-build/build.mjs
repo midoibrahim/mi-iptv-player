@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildLegacyApp, DESKTOP_DOWNLOAD_FILES, verifyEs5Files } from '../scripts/legacyCompiler.mjs';
+import stampBuildInfo from '../scripts/stampBuildInfo.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(HERE, '..', 'IPTVPlayer');
@@ -35,6 +36,13 @@ await buildLegacyApp({
     minifyCss: false,
     log,
 });
+
+// Stamp the About card with this build's version, commit and target.
+{
+    const appVersion = JSON.parse(fs.readFileSync(path.join(SRC, 'appinfo.json'), 'utf8')).version;
+    const info = stampBuildInfo.stamp(OUT, appVersion, 'webos');
+    log('build identity:', info.version, info.commit, info.target);
+}
 
 // ---------------------------------------------------------------- 5. on-TV service
 // ../IPTVService -> ../build/IPTVService, plus the phone setup page in www/

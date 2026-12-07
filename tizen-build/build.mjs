@@ -16,6 +16,7 @@ import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildLegacyApp, DESKTOP_DOWNLOAD_FILES, walkDir } from '../scripts/legacyCompiler.mjs';
+import stampBuildInfo from '../scripts/stampBuildInfo.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -45,6 +46,11 @@ await buildLegacyApp({
     minifyCss: true,
     afterCopy: (outDir) => {
         fs.copyFileSync(path.join(HERE, 'config.xml'), path.join(outDir, 'config.xml'));
+        // About card identity: version from config.xml, commit from the checkout.
+        const cfg = fs.readFileSync(path.join(HERE, 'config.xml'), 'utf8');
+        const widgetVersion = (cfg.match(/<widget[^>]*version="([^"]+)"/) || [])[1];
+        const info = stampBuildInfo.stamp(outDir, widgetVersion, 'tizen');
+        log('build identity:', info.version, info.commit, info.target);
     },
     transformHtml: (html) => html.replace(
         /<script[^>]+src="webOSTVjs-1\.2\.13\/webOSTV\.js"[^>]*><\/script>/i,

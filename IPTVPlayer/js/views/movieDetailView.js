@@ -50,8 +50,30 @@ window.IPTV.MovieDetailView = {
             return;
         }
         const all = store.getMovies() || [];
-        const currentId = String(item.stream_id || item.id || '');
-        const others = all.filter((m) => String(m.stream_id || m.id || '') !== currentId);
+        // A title can arrive with stream_id, id, or both, and a panel can list the same film
+        // twice. Key on every id it carries and on its normalized name, so the film being
+        // viewed never appears in its own row and no title shows twice.
+        const idsOf = (m) => [m.stream_id, m.id]
+            .filter((v) => v !== undefined && v !== null && v !== '')
+            .map(String);
+        const nameOf = (m) => String(m.name || '').trim().toLowerCase();
+        const seenIds = {};
+        const seenNames = {};
+        idsOf(item).forEach((id) => { seenIds[id] = true; });
+        const currentName = nameOf(item);
+        if (currentName) seenNames[currentName] = true;
+
+        const others = [];
+        all.forEach((m) => {
+            const ids = idsOf(m);
+            if (!ids.length) return;
+            if (ids.some((id) => seenIds[id])) return;
+            const name = nameOf(m);
+            if (name && seenNames[name]) return;
+            ids.forEach((id) => { seenIds[id] = true; });
+            if (name) seenNames[name] = true;
+            others.push(m);
+        });
         const sameCategory = item.category ? others.filter((m) => m.category === item.category) : [];
         const picks = sameCategory.length >= 4 ? sameCategory.slice(0, 12) : others.slice(0, 12);
 

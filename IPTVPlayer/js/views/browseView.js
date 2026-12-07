@@ -410,7 +410,9 @@ window.IPTV.BrowseView = class {
         const P = window.IPTV && window.IPTV.Platform;
         const isTv = Boolean(P && ((typeof P.isWebOS === 'function' && P.isWebOS()) || (typeof P.isTizen === 'function' && P.isTizen())));
         const cols = isLive ? 4 : 5;
-        const rowHeight = isLive ? 268 : 414;
+        // Card box plus its 32px row gap. Kept in step with css/components.css and css/browse.css:
+        // poster-first cards measure 439px tall for films and 258px for live channels.
+        const rowHeight = isLive ? 290 : 471;
         const viewportHeight = (container && container.clientHeight > 0) ? container.clientHeight : 760;
         return {
             cols,

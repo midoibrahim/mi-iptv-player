@@ -1,13 +1,17 @@
 /* ============================================================
    IPTV Player — Theme Manager
    Centralized Theme Engine & Palette Swapper
-   Supports: Midnight Signal (Default), Graphite Amber, OLED Mint, Daylight Slate
+   Supports: TV Edition (Default), Midnight Signal, Graphite Amber, OLED Mint, Daylight Slate
    ============================================================ */
 
 window.IPTV = window.IPTV || {};
 
 window.IPTV.ThemeManager = {
-    DEFAULT_THEME: 'midnight-signal',
+    DEFAULT_THEME: 'tv-edition',
+
+    // The 1.1.x default palette. Installs that still carry it are moved to the TV edition look
+    // once, so the restyle lands on upgrade without touching a theme the user picked by hand.
+    PREVIOUS_DEFAULT: 'midnight-signal',
 
     LEGACY_MAP: {
         'midnight': 'midnight-signal',
@@ -17,6 +21,17 @@ window.IPTV.ThemeManager = {
     },
 
     THEMES: [
+        {
+            id: 'tv-edition',
+            name: 'TV Edition',
+            subtitle: 'Default · Near-Black & Mint',
+            bg: '#0A0A0A',
+            surface: '#121212',
+            card: '#141414',
+            accent: '#2EE59D',
+            focus: '#2EE59D',
+            text: '#F1F4F2'
+        },
         {
             id: 'midnight-signal',
             name: 'Midnight Signal',
@@ -64,8 +79,23 @@ window.IPTV.ThemeManager = {
     ],
 
     init() {
+        this.migratePreviousDefault();
         const savedTheme = this.getSavedTheme();
         this.applyTheme(savedTheme);
+    },
+
+    // One-time move off the old default palette onto the TV edition. A deliberate pick of
+    // another theme is left alone: only the previous default is migrated.
+    migratePreviousDefault() {
+        try {
+            const key = (window.IPTV.Storage && window.IPTV.Storage.KEYS && window.IPTV.Storage.KEYS.THEME) || 'iptv_theme';
+            const flagKey = key + '_tv_edition_migrated';
+            if (localStorage.getItem(flagKey)) return;
+            if (localStorage.getItem(key) === this.PREVIOUS_DEFAULT) {
+                localStorage.setItem(key, this.DEFAULT_THEME);
+            }
+            localStorage.setItem(flagKey, '1');
+        } catch (e) {}
     },
 
     _resolveThemeId(rawId) {

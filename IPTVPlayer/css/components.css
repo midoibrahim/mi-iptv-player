@@ -13,37 +13,34 @@
     border-radius: var(--radius);
     background: var(--accent);
     color: var(--text-on-accent);
-    font-size: 22px;
+    font-size: 23px;
     line-height: 1.25;
-    font-weight: 800;
+    font-weight: 700;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     white-space: nowrap;
-    box-shadow: 0 6px 20px var(--accent-glow);
     transition: transform 0.14s ease-out, background 0.14s ease-out, border-color 0.14s ease-out;
 }
 .btn-primary:hover {
     background: var(--accent-h);
     border-color: var(--accent-h);
     color: var(--text-on-accent);
-    transform: translateY(-2px);
 }
 .btn-primary:focus {
-    background: var(--accent);
-    border-color: var(--text-bright);
+    background: var(--accent-h);
+    border-color: var(--border-focus);
     color: var(--text-on-accent);
-    transform: scale(1.04);
 }
 
 .btn-ghost {
     min-height: 64px;
-    padding: 16px 36px;
+    padding: 16px 32px;
     border: 2px solid var(--border-medium);
     border-radius: var(--radius);
-    background: var(--bg-surface);
+    background: rgba(255, 255, 255, 0.06);
     color: var(--text);
     font-size: 22px;
     line-height: 1.25;
@@ -65,7 +62,6 @@
     background: var(--bg-surface-active);
     border-color: var(--border-focus);
     color: var(--text-bright);
-    transform: scale(1.04);
 }
 
 .btn-danger {
@@ -622,37 +618,45 @@
 .card {
     flex: 0 0 auto;
     width: 226px;
-    height: 390px;
-    max-height: 390px;
-    background: var(--bg-card);
-    border-radius: var(--radius);
-    overflow: hidden;
+    height: 452px;
+    max-height: 452px;
+    background: transparent;
+    border-radius: var(--radius-lg);
+    overflow: visible;
     cursor: pointer;
     transition: transform 0.08s ease-out;
-    border: 2px solid var(--border-subtle);
-    box-shadow: var(--shadow-card);
+    border: 2px solid transparent;
     position: relative;
     display: flex;
     flex-direction: column;
-    contain: layout style paint;
+    contain: layout style;
 }
 .card:hover {
-    background: var(--bg-card-h);
-    border-color: var(--border-medium);
+    background: transparent;
+}
+.card:hover .card-poster,
+.card:hover .card-poster-fallback {
+    opacity: 0.92;
 }
 .card:focus {
-    transform: scale(1.05);
-    background: var(--bg-card-h);
-    border-color: var(--border-focus);
+    transform: scale(1.03);
+    background: transparent;
+    border-color: transparent;
     z-index: 8;
     outline: none;
+}
+/* Focus lands on the artwork: mint ring around the poster, title brightened */
+.card:focus .card-poster,
+.card:focus .card-poster-fallback {
+    box-shadow: var(--shadow-focus);
 }
 
 .card-poster {
     width: 100%;
-    height: 286px;
+    height: 339px;
     object-fit: cover;
     background: var(--bg-surface-hover);
+    border-radius: var(--radius-lg);
     flex-shrink: 0;
     /* Sits over the named tile that is always drawn first: a card shows its title at once and
        the poster fades in when it arrives, instead of the grid sitting empty. */
@@ -667,8 +671,9 @@
 }
 .card-poster-fallback {
     width: 100%;
-    height: 286px;
+    height: 339px;
     flex-shrink: 0;
+    border-radius: var(--radius-lg);
     background: var(--bg-surface-hover);
     display: flex;
     flex-direction: column;
@@ -694,15 +699,15 @@
 }
 
 .card-info {
-    padding: 12px 16px;
-    min-height: 102px;
+    padding: 14px 4px 0;
+    min-height: 96px;
     flex: 1;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
 }
 .card-title {
-    font-size: 21px;
+    font-size: 22px;
     line-height: 1.25;
     font-weight: 700;
     color: var(--text-bright);
@@ -713,7 +718,7 @@
     word-wrap: break-word;
 }
 .card-sub {
-    font-size: 20px;
+    font-size: 19px;
     line-height: 1.25;
     color: var(--text-muted);
     letter-spacing: 0.01em;
@@ -727,19 +732,21 @@
 /* Landscape Live Channel Card (16:9 Logo Box + Clear Channel Name) */
 .card-live {
     width: 292px;
-    height: 244px;
-    max-height: 244px;
+    height: 268px;
+    max-height: 268px;
 }
 .card-live .card-poster {
-    height: 150px;
+    border-radius: var(--radius-lg);
+    height: 172px;
     max-height: 150px;
     object-fit: contain;
     padding: 16px;
     background: var(--bg-surface-hover);
 }
 .card-live .card-poster-fallback {
-    height: 150px;
-    max-height: 150px;
+    border-radius: var(--radius-lg);
+    height: 172px;
+    max-height: 172px;
     padding: 16px;
 }
 .card-live .fallback-icon {
@@ -747,15 +754,15 @@
     margin-bottom: 6px;
 }
 .card-live .card-info {
-    min-height: 90px;
+    min-height: 82px;
     flex: 1;
-    padding: 10px 16px;
+    padding: 12px 4px 0;
 }
 
 /* Continue Watching Card Progress Bar */
 .card-progress-bar {
     position: absolute;
-    bottom: 102px;
+    bottom: 96px;
     left: 0;
     right: 0;
     width: 100%;
@@ -774,12 +781,12 @@
 /* Card Badges (Theme-Aware Semantic Surface + Crisp Border) */
 .card-live-badge {
     position: absolute;
-    top: 10px;
-    right: 10px;
-    background: var(--danger-surface);
-    border: 1.5px solid var(--danger-border);
+    top: 12px;
+    right: 12px;
+    background: rgba(0, 0, 0, 0.72);
+    border: 1px solid var(--danger-border);
     color: var(--danger);
-    font-size: 20px;
+    font-size: 18px;
     line-height: 1.1;
     font-weight: 800;
     padding: 5px 12px;
@@ -789,16 +796,16 @@
 }
 .card-hd-badge {
     position: absolute;
-    top: 10px;
-    left: 10px;
-    background: var(--hd-surface);
-    border: 1.5px solid var(--hd-border);
+    top: 12px;
+    left: 12px;
+    background: rgba(0, 0, 0, 0.72);
+    border: 1px solid var(--hd-border);
     color: var(--hd-text);
-    font-size: 20px;
+    font-size: 18px;
     line-height: 1.1;
-    font-weight: 800;
-    padding: 5px 12px;
-    border-radius: 8px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: var(--radius-sm);
     letter-spacing: 0.4px;
     z-index: 2;
 }
@@ -876,7 +883,7 @@
 .hero-banner {
     position: relative;
     width: 100%;
-    height: 468px;
+    height: 620px;
     background: var(--bg-hero);
     overflow: hidden;
     flex-shrink: 0;
@@ -899,25 +906,34 @@
 }
 .hero-content {
     position: absolute;
-    bottom: 48px;
+    bottom: 56px;
     left: 56px;
-    max-width: 860px;
+    max-width: 760px;
     z-index: 2;
 }
+.hero-eyebrow {
+    display: block;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 18px;
+}
 .hero-title {
-    font-size: 50px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 14px;
-    line-height: 1.15;
+    font-size: 68px;
+    font-weight: 700;
+    letter-spacing: 0;
+    margin-bottom: 18px;
+    line-height: 1.08;
     color: var(--text-bright);
 }
 .hero-desc {
-    font-size: 24px;
+    font-size: 23px;
     color: var(--text-dim);
-    line-height: 1.45;
+    line-height: 1.5;
     letter-spacing: 0.01em;
-    margin-bottom: 28px;
+    margin-bottom: 32px;
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -933,7 +949,7 @@
 
 /* ---- Horizontal Content Rows (Home Screen) ---- */
 .content-rows {
-    padding: 36px 56px 68px;
+    padding: 40px 56px 72px;
     display: flex;
     flex-direction: column;
 }
@@ -945,10 +961,10 @@
 }
 .content-row h3 {
     font-size: 30px;
-    font-weight: 800;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: 0;
     color: var(--text-bright);
-    margin-bottom: 16px;
+    margin-bottom: 18px;
 }
 .row-scroll {
     display: flex;

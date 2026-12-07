@@ -1779,8 +1779,9 @@ test('BrowseView windowed grid caps DOM nodes for 5,000 items, shifts on scroll,
     assert.ok(stage.children.length > 0 && stage.children.length <= 60, `Expected <= 60 mounted cards, got ${stage.children.length}`);
     assert.equal(stage.children[0].dataset.gridIdx, '0');
 
-    // Scroll down ~10 rows (4140px)
-    content.scrollTop = 4140;
+    // Scroll down 10 rows, measured from the view's own geometry so a card resize cannot
+    // silently turn this into a smaller scroll.
+    content.scrollTop = view._getGridMetrics(content).rowHeight * 10;
     view._updateGridWindow(content, false);
     assert.ok(stage.children.length <= 60);
     const firstIdxAfterScroll = Number(stage.children[0].dataset.gridIdx);
@@ -1799,11 +1800,11 @@ test('BrowseView windowed grid caps DOM nodes for 5,000 items, shifts on scroll,
     assert.equal(Number(hydratedStage.children[0].dataset.gridIdx), firstIdxAfterScroll);
     assert.equal(sectionEl._lastFocusedCard.dataset.gridIdx, String(firstIdxAfterScroll));
 
-    // Verify Live TV ('live') uses 4-column / 268px geometry (matching CSS :nth-child(4n))
+    // Verify Live TV ('live') uses 4-column geometry with its own row height (matching CSS :nth-child(4n))
     const liveView = new BrowseView('live', { title: 'Live TV', cardType: 'live', unitName: 'channels', app: {} });
     const liveMetrics = liveView._getGridMetrics(content);
     assert.equal(liveMetrics.cols, 4);
-    assert.equal(liveMetrics.rowHeight, 268);
+    assert.equal(liveMetrics.rowHeight, 290);
 });
 
 test('PlaybackEngine.destroy atomically clears player._session timers and resets session state', () => {

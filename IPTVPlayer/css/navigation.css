@@ -202,10 +202,11 @@ html.tv-shell .side-nav ul > li + li {
     margin-top: 0;
     margin-left: 16px;
 }
-/* The sibling rule above outranked the rail's own auto margin, so Settings sat hard against
-   Search instead of on the right end of the bar. Restored at a specificity that wins. */
+/* The sibling rule above outranked the rail's own auto margin, which left Settings jammed
+   against Search with a 1px gap instead of the bar's 16. On a TV the seven buttons read as one
+   row, so Settings takes the same gap as the rest and the account chip holds the right end. */
 html.tv-shell .side-nav ul > li.nav-bottom {
-    margin-left: auto;
+    margin-left: 16px;
 }
 html.tv-shell .nav-brand {
     align-self: center;

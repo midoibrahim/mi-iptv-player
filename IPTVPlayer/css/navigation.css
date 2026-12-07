@@ -11,8 +11,10 @@
     top: 0;
     width: var(--nav-w, 108px);
     height: 1080px;
-    background: var(--bg-nav);
-    border-right: 1px solid var(--border-subtle);
+    /* The rail is not a panel: it sits on the page's own surface with no seam, the way the
+       reference TV build does it. Separation comes from the gap and the alignment, not a line. */
+    background: transparent;
+    border-right: none;
     display: flex;
     flex-direction: column;
     align-items: center;

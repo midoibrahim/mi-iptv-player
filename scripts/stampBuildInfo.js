@@ -49,7 +49,9 @@ function stamp(appDir, version, target) {
     const indexPath = path.join(appDir, 'index.html');
     if (fs.existsSync(indexPath)) {
         const html = fs.readFileSync(indexPath, 'utf8');
-        const stamped = html.replace(/js\/buildInfo\.js\?v=[^"]*/, 'js/buildInfo.js?v=' + info.commit);
+        // Every asset tag carries the commit, not just the build-info file: a TV caches by URL,
+        // so a new build has to change the URLs or the old CSS and JS keep running.
+        const stamped = html.replace(/\?v=[^"']*/g, '?v=' + info.commit);
         if (stamped !== html) fs.writeFileSync(indexPath, stamped);
     }
     return info;

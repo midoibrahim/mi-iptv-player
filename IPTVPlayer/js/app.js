@@ -345,26 +345,56 @@ class IPTVApp {
                 const m = document.getElementById('main-shell');
                 return Boolean(m && m.classList.contains('active'));
             },
-            onBack: () => {
-                if (this.currentSection !== 'home') {
-                    this.navigateTo('home', false);
-                    return;
-                }
-                if (this.loginView) {
-                    this.loginView.showProfilesPage();
-                }
-                const mainShell = document.getElementById('main-shell');
-                if (mainShell) mainShell.classList.remove('active');
-                const loginScreen = document.getElementById('login-screen');
-                if (loginScreen) {
-                    loginScreen.classList.add('active');
-                    setTimeout(() => {
-                        const first = loginScreen.querySelector('.profile-card, .add-profile-card, button');
-                        if (first) first.focus();
-                    }, 100);
-                }
-            }
+            onBack: () => this._backFromMainShell()
         });
+
+        // TV shell only: Back is the shortcut to the top bar. From anywhere in the content it
+        // moves focus to the menu without changing section; a second Back then does what Back
+        // always did (Home, then the profile picker). Priority sits above main-shell and below
+        // the player, the detail screens, the modals and the login page, so every existing Back
+        // meaning keeps working.
+        if (document.documentElement.classList.contains('tv-shell')) {
+            bs.register({
+                id: 'tv-topbar-back',
+                priority: 15,
+                isActive: () => {
+                    const m = document.getElementById('main-shell');
+                    return Boolean(m && m.classList.contains('active'));
+                },
+                onBack: () => {
+                    const nav = document.getElementById('side-nav');
+                    if (nav && nav.contains(document.activeElement)) {
+                        this._backFromMainShell();
+                        return;
+                    }
+                    const item = nav && (nav.querySelector('.nav-item.active') || nav.querySelector('.nav-item'));
+                    if (item && window.IPTV.SpatialNav) {
+                        window.IPTV.SpatialNav.focusElement(item);
+                    }
+                }
+            });
+        }
+    }
+
+    /** Back with the main shell showing: Home from any section, then back to the profiles. */
+    _backFromMainShell() {
+        if (this.currentSection !== 'home') {
+            this.navigateTo('home', false);
+            return;
+        }
+        if (this.loginView) {
+            this.loginView.showProfilesPage();
+        }
+        const mainShell = document.getElementById('main-shell');
+        if (mainShell) mainShell.classList.remove('active');
+        const loginScreen = document.getElementById('login-screen');
+        if (loginScreen) {
+            loginScreen.classList.add('active');
+            setTimeout(() => {
+                const first = loginScreen.querySelector('.profile-card, .add-profile-card, button');
+                if (first) first.focus();
+            }, 100);
+        }
     }
 
     goBack() {

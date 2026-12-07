@@ -252,11 +252,62 @@ html.tv-shell .content-row {
 html.tv-shell .content-row .row-scroll {
     padding-right: 0;
 }
-/* The windowed grid mounts cards for a fixed column count, so the container is pinned to the
-   width of five film cards (or four channel cards): same width, same 20px gutter. */
+/* Six posters per row on a TV, using the width the five-card grid used to leave empty. The
+   windowed grid mounts cards for a fixed column count, so this width, the card widths below and
+   browseView's _getGridMetrics stay in step: 6 x 222 + 5 x 20 = 1432, 5 x 270 + 4 x 20 = 1430. */
 html.tv-shell .browse-content.grid-view {
     box-sizing: content-box;
-    max-width: 1204px;
+    max-width: 1432px;
+}
+html.tv-shell .browse-content.grid-view .card {
+    width: 222px;
+}
+html.tv-shell .browse-content.grid-view .card:nth-child(5n) {
+    margin-right: 20px;
+}
+html.tv-shell .browse-content.grid-view .card:nth-child(6n) {
+    margin-right: 0;
+}
+html.tv-shell .browse-content.grid-view .card-live,
+html.tv-shell #live-content.grid-view .card {
+    width: 270px;
+}
+html.tv-shell .browse-content.grid-view .card-live:nth-child(4n),
+html.tv-shell #live-content.grid-view .card:nth-child(4n) {
+    margin-right: 20px;
+}
+html.tv-shell .browse-content.grid-view .card-live:nth-child(5n),
+html.tv-shell #live-content.grid-view .card:nth-child(5n) {
+    margin-right: 0;
+}
+/* No scrollbar down a TV screen: a thumb reads as a bright bar on a dark panel. */
+html.tv-shell .content-area::-webkit-scrollbar,
+html.tv-shell .browse-content::-webkit-scrollbar,
+html.tv-shell .category-list::-webkit-scrollbar,
+html.tv-shell .row-scroll::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+}
+/* Category names are what he picks by: the rail is a little wider on a TV and its padding
+   tighter, so a name like "ARABIC [2016-2026]" fits instead of ending in an ellipsis. */
+html.tv-shell .category-sidebar {
+    width: 330px;
+    min-width: 330px;
+    max-width: 330px;
+    padding: 28px 16px;
+}
+html.tv-shell .category-item {
+    font-size: 19px;
+    padding: 12px 12px;
+}
+html.tv-shell .category-item-count {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+    margin-left: 10px;
 }
 
 /* Hero: shorter than the default banner so the Continue Watching row is on the first screen,

@@ -468,12 +468,18 @@ window.IPTV.BrowseView = class {
         const isTv = Boolean(P && ((typeof P.isWebOS === 'function' && P.isWebOS()) || (typeof P.isTizen === 'function' && P.isTizen())));
         // Columns follow the space the grid actually has. Five was hard-coded for a 1920 frame;
         // on a narrower window that put cards past the right edge instead of wrapping them.
-        const cardW = isLive ? 280 : 220;
+        // The TV shell runs six posters per row in a wider card (css/navigation.css carries the
+        // matching widths and the 1462px grid cap); the desktop grid keeps its five at 220.
+        const tvShell = typeof document !== 'undefined' && document.documentElement.classList.contains('tv-shell');
+        const cardW = isLive ? (tvShell ? 270 : 280) : (tvShell ? 222 : 220);
         const cardGap = 20;
+        const maxCols = isLive ? (tvShell ? 5 : 4) : (tvShell ? 6 : 5);
         const avail = (container && container.clientWidth > 0) ? container.clientWidth : 1200;
-        const cols = Math.max(2, Math.min(isLive ? 4 : 5, Math.floor((avail + cardGap) / (cardW + cardGap))));
+        const cols = Math.max(2, Math.min(maxCols, Math.floor((avail + cardGap) / (cardW + cardGap))));
         // Card box plus its 32px row gap. Kept in step with css/components.css and css/browse.css:
-        // poster-first cards measure 439px tall for films and 258px for live channels.
+        // poster-first cards measure 439px tall at 220 wide (453 at 227) and 258px for live channels.
+        // Card height does not change with the wider TV card (the poster keeps its ratio), so
+        // the row box stays 439 + 32 for films and 258 + 32 for channels on every target.
         const rowHeight = isLive ? 290 : 471;
         const viewportHeight = (container && container.clientHeight > 0) ? container.clientHeight : 760;
         return {

@@ -37,6 +37,12 @@ window.IPTV.Images = {
     DEADLINE_MS_DESKTOP: 20000,
     DEADLINE_MS_TV: 25000,
     RETRY_DEADLINE_MS: 6000,
+    // How long a card may wait for the poster cache before the network is used anyway. An old
+    // TV's IndexedDB can be slow, or never call back at all, and the first paint must not wait.
+    CACHE_WAIT_MS: 300,
+    // If nothing has painted a card this long after it was attached, one direct request is
+    // forced. A poster must never be left silently blank by a dropped job.
+    WATCHDOG_MS: 2500,
     // How many posters may be requested at once. Eight is above what a browser opens per host
     // (six), so the queue never becomes the bottleneck; the panel's own limit still rules.
     MAX_INFLIGHT_DESKTOP: 8,
@@ -358,6 +364,7 @@ window.IPTV.Images = {
         img.onload = () => {
             if (!release(true)) return;
             job.done = true;
+            img.__painted = true;
             this._stats.loaded++;
             // A card that failed once must not stay hidden when a later attempt succeeds.
             try { img.style.display = ''; } catch (e) {}
@@ -375,7 +382,7 @@ window.IPTV.Images = {
         const PC = window.IPTV && window.IPTV.PosterCache;
         if (PC && /^https?:/i.test(src)) {
             PC.get(src).then((blob) => {
-                if (!blob || !img.isConnected) return;
+                if (!blob || img.isConnected === false) return;
                 try {
                     if (img.__diskUrl) URL.revokeObjectURL(img.__diskUrl);
                     img.__diskUrl = URL.createObjectURL(blob);
@@ -438,20 +445,43 @@ window.IPTV.Images = {
         const diag = window.IPTV && window.IPTV.Diag;
         if (diag && diag.setUrl) diag.setUrl(img, src);
 
-        // Cache first. The old order asked the panel first and swapped to the stored blob
-        // afterwards, so every launch re-downloaded every poster and the cache saved nothing.
+        // Cache first, but never at the cost of the first paint. The old order asked the panel
+        // first and swapped to the stored blob afterwards, so every launch re-downloaded every
+        // poster and the cache saved nothing; the fix then made the paint wait on the cache,
+        // which on a TV with a slow or dead IndexedDB means a poster that is never requested.
+        // Now a hit still saves the download, and a miss or a slow cache falls through to the
+        // network within CACHE_WAIT_MS.
         const PC = window.IPTV && window.IPTV.PosterCache;
         if (PC && /^https?:/i.test(src)) {
+            let settled = false;
+            const goNetwork = () => {
+                if (settled || job.cancelled) return;
+                settled = true;
+                if (job.cacheTimer) { clearTimeout(job.cacheTimer); job.cacheTimer = null; }
+                this._enqueueDirect(job);
+            };
+            job.cacheTimer = setTimeout(goNetwork, this.CACHE_WAIT_MS);
             PC.get(src).then((blob) => {
-                if (job.cancelled || !img.isConnected) return;
-                if (blob) this._paintFromDisk(job, blob);
-                else this._enqueueDirect(job);
-            }).catch(() => {
-                if (!job.cancelled) this._enqueueDirect(job);
-            });
+                if (settled || job.cancelled) return;
+                if (!blob) { goNetwork(); return; }
+                settled = true;
+                if (job.cacheTimer) { clearTimeout(job.cacheTimer); job.cacheTimer = null; }
+                this._paintFromDisk(job, blob);
+            }).catch(goNetwork);
         } else {
             this._enqueueDirect(job);
         }
+
+        // Last resort: a card must never stay blank. If nothing has painted it shortly after it
+        // was attached, one direct request is forced, whatever the queue or the cache did.
+        if (job.watchdog) clearTimeout(job.watchdog);
+        job.watchdog = setTimeout(() => {
+            job.watchdog = null;
+            if (job.cancelled || !job.img) return;
+            if (job.img.__painted) return;
+            if (job.img.complete && job.img.naturalWidth > 0) return;
+            this._enqueueDirect(job);
+        }, this.WATCHDOG_MS);
     },
 
     /** A stored poster: painted from its bytes, never from the panel. */
@@ -469,6 +499,7 @@ window.IPTV.Images = {
         img.onload = () => {
             img.onload = null;
             img.onerror = null;
+            img.__painted = true;
             this._stats.loaded++;
             try { img.style.display = ''; } catch (e) {}
             try { if (img.classList && img.classList.add) img.classList.add('is-loaded'); } catch (e) {}
@@ -487,6 +518,8 @@ window.IPTV.Images = {
 
     _enqueueDirect(job) {
         if (!job || job.cancelled || !job.img) return;
+        if (job.queued || job.active) return;
+        job.queued = true;
         this._directJobs.push(job);
         this._pumpDirect();
     },
@@ -514,11 +547,15 @@ window.IPTV.Images = {
 
     _startDirect(job) {
         const img = job.img;
+        job.queued = false;
+        job.active = true;
         this._directInflight++;
         let settled = false;
         const release = (ok) => {
             if (settled) return false;
             settled = true;
+            job.active = false;
+            if (job.watchdog) { clearTimeout(job.watchdog); job.watchdog = null; }
             if (job.timer) { clearTimeout(job.timer); job.timer = null; }
             this._directInflight = Math.max(0, this._directInflight - 1);
             if (ok) this._remember(job.url, job.src);
@@ -538,6 +575,7 @@ window.IPTV.Images = {
             img.onload = null;
             img.onerror = null;
             if (!release(true)) return;
+            img.__painted = true;
             this._stats.loaded++;
             try { img.style.display = ''; } catch (e) {}
             try { if (img.classList && img.classList.add) img.classList.add('is-loaded'); } catch (e) {}
@@ -570,7 +608,7 @@ window.IPTV.Images = {
                 return blob;
             });
         }).then((blob) => {
-            if (job.cancelled || !img.isConnected) return;
+            if (job.cancelled || img.isConnected === false) return;
             let url = null;
             try { url = URL.createObjectURL(blob); } catch (e) { url = null; }
             if (!url) { img.src = job.src; return; }

@@ -206,12 +206,33 @@ window.IPTV.SpatialNav = {
         return false;
     },
 
-    // ---- Zone 1: 1D Side Navigation Rail ----
+    // ---- Zone 1: Side navigation, as a rail on desktop and as a top bar on a TV ----
     _navSideRail(current, dir, activeRoot) {
         if (!current.classList.contains('nav-item')) return null;
         const navItems = Array.from(document.querySelectorAll('#side-nav .nav-item'))
             .filter(el => this.isFocusable(el, activeRoot));
         const idx = navItems.indexOf(current);
+
+        // The TV shell draws the nav as a row across the top, so the arrows follow the drawing:
+        // left/right walk the buttons, down drops into the content, up stays on the bar. The old
+        // rail mapping (up/down between items, right into the content) made the remote feel
+        // broken because nothing on screen was arranged that way.
+        if (document.documentElement.classList.contains('tv-shell')) {
+            if (dir === 'left') {
+                if (idx > 0) return this.focusElement(navItems[idx - 1]);
+                return true;
+            }
+            if (dir === 'right') {
+                if (idx >= 0 && idx < navItems.length - 1) return this.focusElement(navItems[idx + 1]);
+                return true;
+            }
+            if (dir === 'down') {
+                const target = this._navContentTarget(activeRoot);
+                return target ? this.focusElement(target) : true;
+            }
+            if (dir === 'up') return true;
+            return null;
+        }
 
         if (dir === 'down') {
             if (idx >= 0 && idx < navItems.length - 1) return this.focusElement(navItems[idx + 1]);
@@ -234,6 +255,21 @@ window.IPTV.SpatialNav = {
         }
         if (dir === 'left') return true;
         return null;
+    },
+
+    /**
+     * Where DOWN from the top bar lands: the section's last focused element when it is still on
+     * screen, otherwise the first category or card. Same rule the rail used for RIGHT, so
+     * arriving in the content never costs a dead press.
+     */
+    _navContentTarget(activeRoot) {
+        const activeSec = document.querySelector('#main-shell .section.active');
+        if (!activeSec) return null;
+        if (activeSec._lastFocusedEl && document.contains(activeSec._lastFocusedEl) && this.isFocusable(activeSec._lastFocusedEl, activeRoot)) {
+            return activeSec._lastFocusedEl;
+        }
+        const target = activeSec.querySelector('.category-item.active, .category-item, .card, .theme-swatch-card.active, .theme-swatch-card, .btn-primary, button:not([disabled]), select, [tabindex="0"]');
+        return (target && this.isFocusable(target, activeRoot)) ? target : null;
     },
 
     // ---- Zone 2: 1D Category Sidebar List (O(1) Sibling Walk) ----
@@ -442,6 +478,11 @@ window.IPTV.SpatialNav = {
             }
             if (targetCard) return this.focusElement(targetCard);
             if (dir === 'up') {
+                // TV shell: the first row is the edge of the content, so UP goes to the menu.
+                if (document.documentElement.classList.contains('tv-shell')) {
+                    const navItem = this._activeNavItem(activeRoot, current);
+                    if (navItem) return this.focusElement(navItem);
+                }
                 const sec = gridView.closest('.section');
                 const headerBtn = sec && sec.querySelector('.view-btn.active, .view-btn');
                 if (headerBtn && this.isFocusable(headerBtn, activeRoot)) return this.focusElement(headerBtn);
@@ -503,6 +544,14 @@ window.IPTV.SpatialNav = {
                     bestCandidate = cand;
                 }
             }
+        }
+
+        // TV shell: UP at the top edge of any screen reaches the menu, even where the Cartesian
+        // pass finds nothing above it (the theme swatch row in Settings is one such place). A
+        // dead press on a remote reads as a broken app.
+        if (!bestCandidate && dir === 'up' && document.documentElement.classList.contains('tv-shell')) {
+            const navItem = this._activeNavItem(activeRoot, current);
+            if (navItem) bestCandidate = navItem;
         }
 
         if (!bestCandidate && dir === 'left') {

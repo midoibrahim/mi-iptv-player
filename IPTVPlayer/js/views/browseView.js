@@ -469,12 +469,15 @@ window.IPTV.BrowseView = class {
         // Columns follow the space the grid actually has. Five was hard-coded for a 1920 frame;
         // on a narrower window that put cards past the right edge instead of wrapping them.
         // The TV shell runs six posters per row in a wider card (css/navigation.css carries the
-        // matching widths and the 1462px grid cap); the desktop grid keeps its five at 220.
+        // matching widths and the 1474px grid cap); the desktop grid keeps its five at 220.
+        // Favorites and search results have no category rail, so they get the whole frame and
+        // seven wider cards per row instead of six.
         const tvShell = typeof document !== 'undefined' && document.documentElement.classList.contains('tv-shell');
-        const cardW = isLive ? (tvShell ? 270 : 280) : (tvShell ? 222 : 220);
-        const cardGap = 20;
-        const maxCols = isLive ? (tvShell ? 5 : 4) : (tvShell ? 6 : 5);
         const avail = (container && container.clientWidth > 0) ? container.clientWidth : 1200;
+        const fullFrame = tvShell && avail > 1600;
+        const cardW = isLive ? (tvShell ? 273 : 280) : (tvShell ? (fullFrame ? 241 : 225) : 220);
+        const cardGap = isLive && tvShell ? 21 : 20;
+        const maxCols = isLive ? (tvShell ? 5 : 4) : (tvShell ? (fullFrame ? 7 : 6) : 5);
         const cols = Math.max(2, Math.min(maxCols, Math.floor((avail + cardGap) / (cardW + cardGap))));
         // Card box plus its 32px row gap. Kept in step with css/components.css and css/browse.css:
         // poster-first cards measure 439px tall at 220 wide (453 at 227) and 258px for live channels.

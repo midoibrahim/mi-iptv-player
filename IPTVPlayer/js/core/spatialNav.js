@@ -257,6 +257,33 @@ window.IPTV.SpatialNav = {
         return null;
     },
 
+    /** The vertical scroller an element scrolls inside, or null when it does not scroll. */
+    _verticalScroller(el) {
+        if (!el) return null;
+        const known = el.closest('.category-list, .browse-main-content .browse-content, #series-detail-screen, .login-page-view');
+        if (known) return known;
+        let node = el.parentElement;
+        while (node && node !== document.body) {
+            const cs = window.getComputedStyle ? window.getComputedStyle(node) : null;
+            if (cs && /auto|scroll/.test(cs.overflowY) && node.scrollHeight > node.clientHeight + 4) return node;
+            node = node.parentElement;
+        }
+        const area = document.getElementById('content-area');
+        return (area && area.contains(el)) ? area : null;
+    },
+
+    /**
+     * TV shell: UP reaches the menu only once the page is already at its top. Scrolling the
+     * content back up is the first thing UP does, so focus never leaves the picture while the
+     * page is still scrolled down.
+     */
+    _scrollPageToTop(el) {
+        const scroller = this._verticalScroller(el);
+        if (!scroller || scroller.scrollTop <= 4) return false;
+        scroller.scrollTop = 0;
+        return true;
+    },
+
     /**
      * Where DOWN from the top bar lands: the section's last focused element when it is still on
      * screen, otherwise the first category or card. Same rule the rail used for RIGHT, so
@@ -478,8 +505,10 @@ window.IPTV.SpatialNav = {
             }
             if (targetCard) return this.focusElement(targetCard);
             if (dir === 'up') {
-                // TV shell: the first row is the edge of the content, so UP goes to the menu.
+                // TV shell: the first row is the edge of the content, so UP goes to the menu -
+                // but only after the page itself is back at the top.
                 if (document.documentElement.classList.contains('tv-shell')) {
+                    if (this._scrollPageToTop(current)) return true;
                     const navItem = this._activeNavItem(activeRoot, current);
                     if (navItem) return this.focusElement(navItem);
                 }
@@ -548,8 +577,10 @@ window.IPTV.SpatialNav = {
 
         // TV shell: UP at the top edge of any screen reaches the menu, even where the Cartesian
         // pass finds nothing above it (the theme swatch row in Settings is one such place). A
-        // dead press on a remote reads as a broken app.
+        // dead press on a remote reads as a broken app. A page that is still scrolled down
+        // scrolls back to its top first, so the bar never arrives with the content mid-page.
         if (!bestCandidate && dir === 'up' && document.documentElement.classList.contains('tv-shell')) {
+            if (this._scrollPageToTop(current)) return true;
             const navItem = this._activeNavItem(activeRoot, current);
             if (navItem) bestCandidate = navItem;
         }
@@ -568,6 +599,25 @@ window.IPTV.SpatialNav = {
         if (!bestCandidate && dir === 'up' && current.classList.contains('episode-card') && activeRoot.id === 'series-detail-screen') {
             const activeSeason = activeRoot.querySelector('.season-tab-btn.active, .season-tab-btn');
             if (activeSeason && this.isFocusable(activeSeason, activeRoot)) bestCandidate = activeSeason;
+        }
+
+        if (!bestCandidate && dir === 'down' && !this._downScrollGuard) {
+            // Nothing focusable below, but the page still has content under the fold: move the
+            // page, keep focus where it is, and look again. This is what lets a remote reach the
+            // bottom of Settings, the detail pages and any long tail of read-only rows.
+            const scroller = this._verticalScroller(current);
+            if (scroller && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 4) {
+                const step = Math.max(120, Math.round(scroller.clientHeight * 0.5));
+                scroller.scrollTop = Math.min(scroller.scrollHeight, scroller.scrollTop + step);
+                this._downScrollGuard = true;
+                let retry;
+                try {
+                    retry = this._navCartesian2D(current, dir, activeRoot);
+                } finally {
+                    this._downScrollGuard = false;
+                }
+                return retry === false ? true : retry;
+            }
         }
 
         return bestCandidate ? this.focusElement(bestCandidate) : false;

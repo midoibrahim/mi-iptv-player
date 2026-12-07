@@ -20,6 +20,24 @@ window.IPTV.SettingsView = {
         this._setupDownloadSettings();
         this._bindUI();
         this._loadSettings();
+        this._makeInfoRowsFocusable();
+    },
+
+    /**
+     * TV shell: Server, Status, Version, Build and Platform are read-only rows, so a remote had
+     * nothing to move onto and the page could not scroll to the bottom. On a TV they take focus
+     * as read-only rows, which gives DOWN somewhere to go and keeps the last of the page
+     * reachable without a pointer.
+     */
+    _makeInfoRowsFocusable() {
+        if (!document.documentElement.classList.contains('tv-shell')) return;
+        const rows = document.querySelectorAll('#section-settings .setting-row');
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            if (row.querySelector('button, select, input, a, textarea, [tabindex]')) continue;
+            row.setAttribute('tabindex', '0');
+            row.setAttribute('role', 'group');
+        }
     },
 
     /**

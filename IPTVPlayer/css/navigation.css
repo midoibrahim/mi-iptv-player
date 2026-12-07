@@ -182,6 +182,7 @@
 html.tv-shell .side-nav {
     left: 0;
     right: 0;
+    z-index: 400;
     width: 100%;
     height: auto;
     flex-direction: row;
@@ -238,8 +239,26 @@ html.tv-shell .browse-main-content {
 html.tv-shell .category-sidebar {
     margin-top: 92px;
 }
+/* The bar sits over artwork, so it carries its own scrim: dark where the labels are, fading
+   out below them instead of ending in a visible slab edge. A bright poster scrolling under the
+   bar must not wash the labels out. */
 html.tv-shell .side-nav {
-    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0));
+    background: linear-gradient(to bottom,
+        rgba(0, 0, 0, 0.97) 0%,
+        rgba(0, 0, 0, 0.95) 44%,
+        rgba(0, 0, 0, 0.86) 66%,
+        rgba(0, 0, 0, 0.52) 88%,
+        rgba(0, 0, 0, 0.18) 100%);
+}
+html.tv-shell .side-nav::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 56px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0));
 }
 /* Shelves run off the right edge: a partial card at the frame is what makes the row read as
    wider than the screen instead of a box that ends inside it. */
@@ -257,10 +276,22 @@ html.tv-shell .content-row .row-scroll {
    browseView's _getGridMetrics stay in step: 6 x 222 + 5 x 20 = 1432, 5 x 270 + 4 x 20 = 1430. */
 html.tv-shell .browse-content.grid-view {
     box-sizing: content-box;
-    max-width: 1432px;
+    max-width: 1450px;
 }
 html.tv-shell .browse-content.grid-view .card {
-    width: 222px;
+    width: 225px;
+}
+/* Favorites and search results carry no category rail, so their grid has the whole frame: the
+   cards widen to 244 and the row runs seven across, ending on the same right margin. */
+html.tv-shell #favorites-content .card {
+    width: 244px;
+}
+html.tv-shell #search-results .card {
+    width: 241px;
+}
+html.tv-shell #favorites-content .card:nth-child(7n),
+html.tv-shell #search-results .card:nth-child(7n) {
+    margin-right: 0;
 }
 html.tv-shell .browse-content.grid-view .card:nth-child(5n) {
     margin-right: 20px;
@@ -270,17 +301,19 @@ html.tv-shell .browse-content.grid-view .card:nth-child(6n) {
 }
 html.tv-shell .browse-content.grid-view .card-live,
 html.tv-shell #live-content.grid-view .card {
-    width: 270px;
+    width: 273px;
+    margin-right: 21px;
 }
 html.tv-shell .browse-content.grid-view .card-live:nth-child(4n),
 html.tv-shell #live-content.grid-view .card:nth-child(4n) {
-    margin-right: 20px;
+    margin-right: 21px;
 }
 html.tv-shell .browse-content.grid-view .card-live:nth-child(5n),
 html.tv-shell #live-content.grid-view .card:nth-child(5n) {
     margin-right: 0;
 }
 /* No scrollbar down a TV screen: a thumb reads as a bright bar on a dark panel. */
+html.tv-shell #series-detail-screen::-webkit-scrollbar,
 html.tv-shell .content-area::-webkit-scrollbar,
 html.tv-shell .browse-content::-webkit-scrollbar,
 html.tv-shell .category-list::-webkit-scrollbar,
@@ -322,4 +355,52 @@ html.tv-shell .hero-content {
 }
 html.tv-shell .content-rows {
     padding-top: 44px;
+}
+
+/* ============================================================
+   TV shell: every screen uses the full frame
+   One right margin (48px, matching the top bar's 44px inner padding plus the section's 4px
+   border room) on every screen, so no page leaves an empty column on the right.
+   ============================================================ */
+html.tv-shell .settings-panel {
+    max-width: 1920px;
+    padding-right: 48px;
+}
+html.tv-shell .search-bar input {
+    max-width: 1808px;
+}
+html.tv-shell .section-header {
+    padding-right: 48px;
+    box-sizing: border-box;
+}
+/* Movie detail: the info column used to stop 468px short of the frame. */
+html.tv-shell .md-body {
+    right: 48px;
+}
+html.tv-shell .md-info {
+    max-width: none;
+    flex: 1 1 auto;
+}
+html.tv-shell .md-related-row {
+    max-width: none;
+}
+/* Series detail: the overlay was capped and centred, leaving 80px each side. */
+html.tv-shell #series-detail-screen {
+    padding-right: 48px;
+}
+html.tv-shell .series-detail-overlay {
+    max-width: none;
+}
+html.tv-shell .episode-card {
+    width: 432px;
+}
+/* Read-only settings rows take focus on a TV: they are the tail of the page, and without a
+   focusable row the remote could not scroll down to Version / Build / Platform. */
+html.tv-shell .setting-row[tabindex] {
+    border-radius: 10px;
+    outline: none;
+}
+html.tv-shell .setting-row[tabindex]:focus {
+    background: var(--bg-surface-hover);
+    box-shadow: 0 0 0 3px var(--border-focus);
 }

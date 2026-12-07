@@ -87,16 +87,31 @@ const packagedDir = path.join(outDir, 'MI IPTV Player-win32-x64');
 if (fs.existsSync(zipOutput)) {
     try { fs.unlinkSync(zipOutput); } catch (e) {}
 }
+// A portable build must be a real ZIP on every platform. GNU tar writes a plain
+// .tar even when the file is named .zip, so only bsdtar (Windows) may use -a.
+const zipName = path.basename(packagedDir);
+const zipParent = path.dirname(packagedDir);
 try {
-    execSync(`tar -a -cf "${zipOutput}" -C "${packagedDir}" .`, { stdio: 'inherit' });
-    console.log('Portable ZIP created: ' + zipOutput);
-} catch (e) {
-    try {
-        execSync(`powershell -NoProfile -Command "Compress-Archive -Path '${packagedDir}\\*' -DestinationPath '${zipOutput}' -Force"`, { stdio: 'inherit' });
-        console.log('Portable ZIP created (PowerShell fallback): ' + zipOutput);
-    } catch (zipErr) {
-        console.warn('Could not create portable zip archive automatically:', zipErr.message);
+    if (process.platform === 'win32') {
+        execSync(`tar -a -cf "${zipOutput}" -C "${zipParent}" "${zipName}"`, { stdio: 'inherit' });
+    } else {
+        try {
+            execSync(`zip -r -q "${zipOutput}" "${zipName}"`, { cwd: zipParent, stdio: 'inherit' });
+        } catch (zipErr) {
+            execSync(`powershell -NoProfile -Command "Compress-Archive -Path '${packagedDir}\\*' -DestinationPath '${zipOutput}' -Force"`, { stdio: 'inherit' });
+        }
     }
+    // Refuse to ship an archive that is not a ZIP (this is how a .tar named .zip got out once).
+    const head = Buffer.alloc(4);
+    const fd = fs.openSync(zipOutput, 'r');
+    fs.readSync(fd, head, 0, 4, 0);
+    fs.closeSync(fd);
+    if (head[0] !== 0x50 || head[1] !== 0x4b || head[2] !== 0x03 || head[3] !== 0x04) {
+        throw new Error('archive is not a ZIP (bad signature)');
+    }
+    console.log('Portable ZIP created: ' + zipOutput);
+} catch (zipErr) {
+    console.warn('Could not create portable zip archive automatically:', zipErr.message);
 }
 
 console.log('\n[4/4] SUCCESS! Windows app generated in dist/');

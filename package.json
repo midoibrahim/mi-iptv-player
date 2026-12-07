@@ -1,6 +1,6 @@
 {
   "name": "mi-iptv-player-workspace",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "MI IPTV Player - 10-foot Smart TV & Desktop Player (LG webOS, Samsung Tizen, Windows Desktop)",
   "private": true,
   "workspaces": [
